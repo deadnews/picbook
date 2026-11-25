@@ -96,6 +96,13 @@ fn archive_pages_are_sorted_and_readable() {
 }
 
 #[test]
+fn archive_entry_with_false_size_reads() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/false-size.cbz");
+    let opened = Book::open(&path).unwrap();
+    assert_eq!(opened.book.pages[0].read().unwrap(), [b'x'; 100]);
+}
+
+#[test]
 fn dimensions_read_past_large_metadata() {
     let jpeg = encode(100, 60, ImageFormat::Jpeg);
     let mut bytes = jpeg[..2].to_vec();

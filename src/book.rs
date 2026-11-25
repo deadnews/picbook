@@ -39,7 +39,6 @@ impl Page {
             Self::Entry { archive, name } => {
                 let mut zip = open_zip(archive)?;
                 let entry = zip.by_name(name).with_context(|| format!("find {name}"))?;
-                bytes.reserve(usize::try_from(entry.size()).unwrap_or(0));
                 entry
                     .take(limit)
                     .read_to_end(&mut bytes)
