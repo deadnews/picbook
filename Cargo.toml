@@ -16,10 +16,12 @@ gpui          = { package = "gpui-pre", version = "=0.3.14" }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["wayland"] }
 
 # Image decoding & containers
-fast_image_resize = { version = "6.2", features = ["rayon"] }
-image             = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff"] }
-jxl-oxide         = { version = "0.12", features = ["image"] }
-zip               = { version = "9.9", default-features = false, features = ["deflate"] }
+fast_image_resize        = { version = "6.2", features = ["rayon"] }
+image                    = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff"] }
+jxl                      = { version = "0.8" }
+jxl-image-rs-integration = { version = "0.8" }
+rayon                    = { version = "1.12" }
+zip                      = { version = "9.9", default-features = false, features = ["deflate"] }
 
 # Listing & state
 alphanumeric-sort = { version = "1.5" }
@@ -32,8 +34,10 @@ tracing            = { version = "0.1" }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "ansi", "std", "tracing-log"] }
 
 [dev-dependencies]
-gpui     = { package = "gpui-pre", version = "=0.3.14", features = ["test-support"] }
-tempfile = { version = "3.27" }
+gpui        = { package = "gpui-pre", version = "=0.3.14", features = ["test-support"] }
+tempfile    = { version = "3.27" }
+zune-core   = { version = "0.5" }
+zune-jpegxl = { version = "0.5", default-features = false, features = ["std"] }
 
 [profile.release]
 codegen-units = 1

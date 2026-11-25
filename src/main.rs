@@ -27,7 +27,7 @@ fn main() -> ExitCode {
         .with_target(false)
         .with_writer(std::io::stderr)
         .init();
-    jxl_oxide::integration::register_image_decoding_hook();
+    jxl_image_rs_integration::register_image_decoding_hook();
 
     let opened = match args.path.as_deref().map(Book::open).transpose() {
         Ok(opened) => opened,

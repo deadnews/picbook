@@ -2,6 +2,10 @@ use std::io::Cursor;
 use std::sync::Once;
 
 use image::{GrayImage, ImageFormat, Luma, Rgb, RgbImage, Rgba};
+use zune_core::bit_depth::BitDepth;
+use zune_core::colorspace::ColorSpace;
+use zune_core::options::EncoderOptions;
+use zune_jpegxl::JxlSimpleEncoder;
 
 use super::*;
 
@@ -38,18 +42,10 @@ fn tile_size(decoded: &Decoded, index: usize) -> (i32, i32) {
     (size.width.0, size.height.0)
 }
 
-fn pixel(decoded: &Decoded, x: usize, y: usize) -> [u8; 4] {
-    let width = usize::try_from(tile_size(decoded, 0).0).unwrap();
-    let start = (y * width + x) * 4;
-    decoded.tiles[0].as_bytes(0).unwrap()[start..start + 4]
-        .try_into()
-        .unwrap()
-}
-
 fn register_jxl() {
     static HOOK: Once = Once::new();
     HOOK.call_once(|| {
-        jxl_oxide::integration::register_image_decoding_hook();
+        jxl_image_rs_integration::register_image_decoding_hook();
     });
 }
 
@@ -101,17 +97,59 @@ fn every_layout_becomes_bgra_at_the_limit() {
     }
 }
 
+/// Lossless JPEG XL of a 3x2 image filled with `pixel`.
+fn jxl(colorspace: ColorSpace, pixel: &[u8]) -> Vec<u8> {
+    let data = pixel.repeat(6);
+    let options = EncoderOptions::new(3, 2, colorspace, BitDepth::Eight);
+    let mut bytes = Vec::new();
+    JxlSimpleEncoder::new(&data, options)
+        .encode(&mut bytes)
+        .unwrap();
+    bytes
+}
+
+fn pixel(decoded: &Decoded, x: usize, y: usize) -> [u8; 4] {
+    let width = usize::try_from(tile_size(decoded, 0).0).unwrap();
+    let start = (y * width + x) * 4;
+    decoded.tiles[0].as_bytes(0).unwrap()[start..start + 4]
+        .try_into()
+        .unwrap()
+}
+
 #[test]
-fn decodes_jxl() {
-    register_jxl();
-    let bytes = include_bytes!("../tests/fixtures/image.jxl");
+fn jxl_layouts_become_bgra() {
+    for (colorspace, source, bgra) in [
+        (ColorSpace::Luma, &[40][..], [40, 40, 40, 255]),
+        (ColorSpace::LumaA, &[40, 128], [40, 40, 40, 128]),
+        (ColorSpace::RGB, &[10, 20, 30], [30, 20, 10, 255]),
+        (ColorSpace::RGBA, &[10, 20, 30, 128], [30, 20, 10, 128]),
+    ] {
+        let decoded = decode(jxl(colorspace, source), NO_LIMIT, 0).unwrap();
+        assert_eq!(tile_size(&decoded, 0), (3, 2), "{colorspace:?}");
+        assert_eq!(first_pixel(&decoded), bgra, "{colorspace:?}");
+    }
+}
+
+#[test]
+fn rotated_lossy_jxl_is_upright() {
+    let bytes = include_bytes!("../tests/fixtures/rotated.jxl");
     let decoded = decode(bytes.to_vec(), NO_LIMIT, 0).unwrap();
     assert_eq!(
         decoded.dims,
         Dims {
-            width: 320,
-            height: 240
+            width: 8,
+            height: 16
         }
+    );
+    let [b, _, r, _] = pixel(&decoded, 0, 0);
+    assert!(
+        r > 200 && b < 60,
+        "red expected at the top left, got r {r} b {b}"
+    );
+    let [b, _, r, _] = pixel(&decoded, 7, 0);
+    assert!(
+        b > 200 && r < 60,
+        "blue expected at the top right, got r {r} b {b}"
     );
 }
 
@@ -189,12 +227,12 @@ fn rejects_unknown_format() {
 #[test]
 fn dimensions_read_header() {
     register_jxl();
-    let jxl = include_bytes!("../tests/fixtures/image.jxl");
+    let jxl = include_bytes!("../tests/fixtures/rotated.jxl");
     assert_eq!(
         dimensions(Cursor::new(jxl.to_vec())).unwrap(),
         Dims {
-            width: 320,
-            height: 240
+            width: 8,
+            height: 16
         }
     );
     assert_eq!(
@@ -251,4 +289,42 @@ fn fit_within_keeps_aspect_and_never_upscales() {
             height: 100
         }
     );
+}
+
+/// PNG whose header claims 100k x 100k RGBA, with no pixel data.
+fn png_bomb() -> Vec<u8> {
+    let mut header = b"IHDR".to_vec();
+    header.extend(100_000_u32.to_be_bytes());
+    header.extend(100_000_u32.to_be_bytes());
+    header.extend([8, 6, 0, 0, 0]);
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    for chunk in [header, b"IDAT".to_vec(), b"IEND".to_vec()] {
+        bytes.extend(u32::try_from(chunk.len() - 4).unwrap().to_be_bytes());
+        bytes.extend(&chunk);
+        bytes.extend(crc32(&chunk).to_be_bytes());
+    }
+    bytes
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = !0_u32;
+    for &byte in data {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+#[test]
+fn refuses_images_claiming_huge_sizes() {
+    let err = decode(png_bomb(), NO_LIMIT, 0).unwrap_err();
+    assert!(err.to_string().starts_with("too large"), "{err:#}");
+    let err = dimensions(Cursor::new(png_bomb())).unwrap_err();
+    assert!(err.to_string().starts_with("too large"), "{err:#}");
 }

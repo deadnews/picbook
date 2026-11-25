@@ -3,15 +3,22 @@
 use std::io::{BufRead, Cursor, Seek};
 use std::sync::Arc;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use fast_image_resize::images::Image;
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use gpui::RenderImage;
 use image::metadata::Orientation;
-use image::{DynamicImage, Frame, ImageDecoder, ImageReader, RgbaImage};
+use image::{DynamicImage, Frame, ImageDecoder, ImageReader, Limits, RgbaImage};
+use jxl::api::{
+    Event, ExtraChannel, JxlColorType, JxlDataFormat, JxlDecoder, JxlDecoderOptions,
+    JxlOutputBuffer, JxlParallelRunner, JxlParallelRunnerFun, JxlPixelFormat,
+};
+use rayon::prelude::*;
 
 /// Taller images are split into tiles to stay under GPU texture size limits.
 const TILE_HEIGHT: u32 = 4096;
+/// Headers can claim any size: bigger images are refused before decoding.
+const MAX_DECODED_BYTES: u64 = 2 << 30;
 
 /// Size in device pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +65,11 @@ struct Pixels {
 /// and turning clockwise by `turns` quarter turns.
 pub fn decode(bytes: Vec<u8>, limit: Dims, turns: u8) -> Result<Decoded> {
     let file_size = bytes.len();
-    let Pixels { data, dims, layout } = decode_image(bytes)?;
+    let Pixels { data, dims, layout } = if is_jxl(&bytes) {
+        decode_jxl(&bytes)?
+    } else {
+        decode_image(bytes)?
+    };
     ensure!(dims.width > 0 && dims.height > 0, "empty image");
     // Turning after downscaling moves fewer pixels.
     let target = turned(fit_within(turned(dims, turns), limit), turns);
@@ -127,6 +138,84 @@ fn decode_image(bytes: Vec<u8>) -> Result<Pixels> {
     Ok(Pixels { data, dims, layout })
 }
 
+fn is_jxl(bytes: &[u8]) -> bool {
+    const CODESTREAM: &[u8] = &[0xff, 0x0a];
+    const CONTAINER: &[u8] = &[
+        0, 0, 0, 0x0c, b'J', b'X', b'L', b' ', 0x0d, 0x0a, 0x87, 0x0a,
+    ];
+    bytes.starts_with(CODESTREAM) || bytes.starts_with(CONTAINER)
+}
+
+/// The `image` integration of jxl-rs decodes on one thread, several times slower.
+fn decode_jxl(mut bytes: &[u8]) -> Result<Pixels> {
+    let mut decoder = JxlDecoder::new(JxlDecoderOptions::default());
+    let event = decoder
+        .process(&mut bytes, None, Some(&mut Rayon))
+        .context("read header")?;
+    ensure!(event == Event::BasicInfo, "truncated header");
+    let info = decoder.basic_info().expect("follows the basic info event");
+    let (width, height) = info.size;
+    let channels = info.extra_channels.len();
+    let alpha = info
+        .extra_channels
+        .iter()
+        .any(|channel| channel.ec_type == ExtraChannel::Alpha);
+    let gray = decoder
+        .current_pixel_format()
+        .expect("follows the basic info event")
+        .color_type
+        .is_grayscale();
+    let (color_type, layout) = match (gray, alpha) {
+        (_, true) => (JxlColorType::Rgba, Layout::Rgba),
+        (false, false) => (JxlColorType::Rgb, Layout::Rgb),
+        (true, false) => (JxlColorType::Grayscale, Layout::Gray),
+    };
+    decoder
+        .set_pixel_format(JxlPixelFormat {
+            color_type,
+            color_data_format: Some(JxlDataFormat::U8 { bit_depth: 8 }),
+            extra_channel_format: vec![None; channels],
+        })
+        .context("set pixel format")?;
+
+    let row_bytes = width.saturating_mul(layout.pixel_type().size());
+    ensure_size(u64::try_from(row_bytes.saturating_mul(height)).unwrap_or(u64::MAX))?;
+    let mut data = vec![0; row_bytes * height];
+    let mut output = JxlOutputBuffer::new(&mut data, height, row_bytes);
+    loop {
+        let event = decoder
+            .process(
+                &mut bytes,
+                Some(std::slice::from_mut(&mut output)),
+                Some(&mut Rayon),
+            )
+            .context("decode")?;
+        match event {
+            Event::FrameHeader => {}
+            Event::FrameComplete { .. } => break,
+            _ => bail!("truncated image"),
+        }
+    }
+    let dims = Dims {
+        width: u32::try_from(width).context("image too wide")?,
+        height: u32::try_from(height).context("image too tall")?,
+    };
+    Ok(Pixels { data, dims, layout })
+}
+
+/// Runs jxl-rs work on the global rayon pool.
+struct Rayon;
+
+impl JxlParallelRunner for Rayon {
+    fn run(&mut self, num: usize, fun: &JxlParallelRunnerFun<'_>) -> jxl::error::Result<()> {
+        (0..num).into_par_iter().try_for_each(fun)
+    }
+
+    fn num_threads(&self) -> usize {
+        rayon::current_num_threads()
+    }
+}
+
 /// Size from the image header, accounting for EXIF rotation.
 pub fn dimensions(reader: impl BufRead + Seek + 'static) -> Result<Dims> {
     let mut decoder = open(reader)?;
@@ -152,9 +241,21 @@ fn open(reader: impl BufRead + Seek + 'static) -> Result<impl ImageDecoder> {
     let mut reader = ImageReader::new(reader)
         .with_guessed_format()
         .context("detect format")?;
-    // The default 512 MiB cap counts JPEG XL's working buffers, failing on large images.
-    reader.no_limits();
-    reader.into_decoder().context("unknown format")
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_DECODED_BYTES);
+    reader.limits(limits);
+    let decoder = reader.into_decoder().context("unknown format")?;
+    ensure_size(decoder.total_bytes())?;
+    Ok(decoder)
+}
+
+fn ensure_size(decoded_bytes: u64) -> Result<()> {
+    ensure!(
+        decoded_bytes <= MAX_DECODED_BYTES,
+        "too large: {} MiB decoded",
+        decoded_bytes >> 20
+    );
+    Ok(())
 }
 
 /// Largest size with the aspect ratio of `dims` that fits into `limit`, never upscaled.
