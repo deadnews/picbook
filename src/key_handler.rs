@@ -1,0 +1,99 @@
+//! Key handler: a user script run on `x` and a letter, told about the page by environment.
+
+use std::ffi::OsString;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::SystemTime;
+
+use crate::book::{Book, Page};
+use crate::listing;
+
+pub fn path() -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "key-handler.cmd"
+    } else {
+        "key-handler"
+    };
+    Some(dirs::config_dir()?.join(env!("CARGO_PKG_NAME")).join(name))
+}
+
+/// Variables for page `index`; page numbers count from 1, as in the title.
+pub fn env(book: &Book, index: usize, last_visible: usize) -> Vec<(&'static str, OsString)> {
+    let mut env = vec![
+        ("PICUI_PAGE", (index + 1).to_string().into()),
+        (
+            "PICUI_LAST_VISIBLE_PAGE",
+            (last_visible + 1).to_string().into(),
+        ),
+        ("PICUI_PAGE_COUNT", book.pages.len().to_string().into()),
+    ];
+    match &book.pages[index] {
+        Page::Entry { archive, name } => {
+            let archive_name = archive.file_stem().unwrap_or_default();
+            env.push(("PICUI_ARCHIVE", archive.as_os_str().into()));
+            env.push(("PICUI_ARCHIVE_NAME", archive_name.into()));
+            env.push(("PICUI_ARCHIVE_ENTRY", name.into()));
+            env.push((
+                "PICUI_PAGE_NAME",
+                listing::file_name(Path::new(name)).into(),
+            ));
+        }
+        Page::File(path) => {
+            env.push(("PICUI_IMAGE", path.into()));
+            env.push(("PICUI_PAGE_NAME", listing::file_name(path).into()));
+        }
+    }
+    env
+}
+
+/// Runs the handler for `letter` and returns the line to show, if any:
+/// the first line of its output, or of its errors when it fails.
+pub fn run(path: &Path, letter: char, env: Vec<(&'static str, OsString)>) -> Option<String> {
+    let output = Command::new(path)
+        .arg(letter.to_string())
+        .envs(env)
+        .stdin(Stdio::null())
+        .output();
+    let output = match output {
+        Ok(output) => output,
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            return Some(format!("no key handler at {}", path.display()));
+        }
+        Err(e) => return Some(format!("{}: {e}", path.display())),
+    };
+    let first_line = |bytes: &[u8]| {
+        String::from_utf8_lossy(bytes)
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .map(str::to_owned)
+    };
+    if output.status.success() {
+        first_line(&output.stdout)
+    } else {
+        first_line(&output.stderr)
+            .or_else(|| Some(format!("key handler {letter}: {}", output.status)))
+    }
+}
+
+/// Tells a rewritten file from an untouched one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    modified: Option<SystemTime>,
+    len: u64,
+}
+
+/// `None` for a missing file.
+pub fn stamp(path: &Path) -> Option<Stamp> {
+    let meta = fs::metadata(path).ok()?;
+    Some(Stamp {
+        modified: meta.modified().ok(),
+        len: meta.len(),
+    })
+}
+
+#[cfg(test)]
+#[path = "key_handler_tests.rs"]
+mod tests;

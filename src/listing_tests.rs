@@ -1,0 +1,82 @@
+use std::fs;
+
+use tempfile::TempDir;
+
+use super::*;
+
+/// Creates empty files; a trailing `/` creates a folder.
+fn tree(paths: &[&str]) -> TempDir {
+    let root = tempfile::tempdir().unwrap();
+    for p in paths {
+        let path = root.path().join(p);
+        if p.ends_with('/') {
+            fs::create_dir_all(&path).unwrap();
+        } else {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, b"").unwrap();
+        }
+    }
+    root
+}
+
+fn walked(root: &TempDir) -> Vec<String> {
+    walk(root.path())
+        .iter()
+        .map(|p| {
+            p.strip_prefix(root.path())
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn walk_sorts_naturally_files_before_folders() {
+    let root = tree(&[
+        "b/1.png",
+        "10.png",
+        "2.JPG",
+        "a/x/3.png",
+        "a/4.png",
+        "empty/",
+    ]);
+    assert_eq!(
+        walked(&root),
+        ["2.JPG", "10.png", "a/4.png", "a/x/3.png", "b/1.png"]
+    );
+}
+
+#[test]
+fn walk_skips_non_images_gifs_and_dotfiles() {
+    let root = tree(&[
+        "notes.txt",
+        "anim.gif",
+        ".hidden.png",
+        ".cache/1.png",
+        "1.jxl",
+    ]);
+    assert_eq!(walked(&root), ["1.jxl"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn walk_survives_symlink_loops() {
+    let root = tree(&["a/1.png"]);
+    std::os::unix::fs::symlink(root.path(), root.path().join("a/loop")).unwrap();
+    assert_eq!(walked(&root), ["a/1.png"]);
+}
+
+#[test]
+fn archives_lists_only_archives_in_the_folder_in_natural_order() {
+    let root = tree(&[
+        "10.cbz",
+        "2.zip",
+        "a.png",
+        ".hidden.cbz",
+        "dir.cbz/",
+        "sub/1.cbz",
+    ]);
+    let names: Vec<String> = archives(root.path()).iter().map(|p| file_name(p)).collect();
+    assert_eq!(names, ["2.zip", "10.cbz"]);
+}

@@ -1,0 +1,17 @@
+[formatting]
+allowed_blank_lines = 1
+column_width        = 120
+align_entries       = true
+
+[[rule]]
+include = ["**/prek.toml"]
+
+[rule.formatting]
+array_auto_collapse = false
+
+[[rule]]
+include = ["**/Cargo.toml"]
+keys    = ["dependencies", "dev-dependencies"]
+
+[rule.formatting]
+reorder_keys = true

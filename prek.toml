@@ -1,0 +1,66 @@
+[update]
+freeze = true
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "check-added-large-files" },
+  { id = "check-case-conflict" },
+  { id = "check-merge-conflict" },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+  { id = "detect-private-key" },
+  { id = "end-of-file-fixer" },
+  { id = "trailing-whitespace" },
+  { id = "mixed-line-ending", args = ["--fix=lf"] },
+]
+
+[[repos]]
+repo = "https://github.com/rbubley/mirrors-prettier"
+rev = "c035d5c3fc2ce295b961030061d09de67d9203dc" # frozen: v3.10.1
+hooks = [
+  { id = "prettier" },
+]
+
+[[repos]]
+repo = "https://github.com/crate-ci/typos"
+rev = "530a344fe896d73d3051f14d9985d10463c95fba" # frozen: v1.53.0
+hooks = [
+  { id = "typos" },
+]
+
+[[repos]]
+repo = "https://github.com/python-jsonschema/check-jsonschema"
+rev = "5cd68003238a7d47422b94d96a5fa492667cc92c" # frozen: 0.40.0
+hooks = [
+  { id = "check-github-workflows" },
+  { id = "check-renovate" },
+]
+
+[[repos]]
+repo = "https://github.com/rhysd/actionlint"
+rev = "914e7df21a07ef503a81201c76d2b11c789d3fca" # frozen: v1.7.12
+hooks = [
+  { id = "actionlint" },
+]
+
+[[repos]]
+repo = "https://github.com/zizmorcore/zizmor-pre-commit"
+rev = "c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8" # frozen: v1.33.1
+hooks = [
+  { id = "zizmor", args = ["--fix=safe"] },
+]
+
+[[repos]]
+repo = "https://github.com/compwa/taplo-pre-commit"
+rev = "ade0f95ddcf661c697d4670d2cfcbe95d0048a0a" # frozen: v0.9.3
+hooks = [
+  { id = "taplo-format" },
+]
+
+[[repos]]
+repo = "https://github.com/aleksac/hadolint-py"
+rev = "6e7504451511eaeb62a3e7f14d63b0296cbf86eb" # frozen: v2.15.1
+hooks = [
+  { id = "hadolint" },
+]
