@@ -1,10 +1,10 @@
 //! Key handler: a user script run on `x` and a letter, told about the page by environment.
 
 use std::ffi::OsString;
-use std::fs;
-use std::io::ErrorKind;
+use std::fs::{self, File};
+use std::io::{self, ErrorKind, Read, Seek};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::time::SystemTime;
 
 use crate::book::{Book, Page};
@@ -51,12 +51,7 @@ pub fn env(book: &Book, index: usize, last_visible: usize) -> Vec<(&'static str,
 /// Runs the handler for `letter` and returns the line to show, if any:
 /// the first line of its output, or of its errors when it fails.
 pub fn run(path: &Path, letter: char, env: Vec<(&'static str, OsString)>) -> Option<String> {
-    let output = Command::new(path)
-        .arg(letter.to_string())
-        .envs(env)
-        .stdin(Stdio::null())
-        .output();
-    let output = match output {
+    let output = match run_to_files(path, letter, env) {
         Ok(output) => output,
         Err(e) if e.kind() == ErrorKind::NotFound => {
             return Some(format!("no key handler at {}", path.display()));
@@ -76,6 +71,35 @@ pub fn run(path: &Path, letter: char, env: Vec<(&'static str, OsString)>) -> Opt
         first_line(&output.stderr)
             .or_else(|| Some(format!("key handler {letter}: {}", output.status)))
     }
+}
+
+/// Output goes to files: programs the handler leaves running would hold pipes open.
+fn run_to_files(
+    path: &Path,
+    letter: char,
+    env: Vec<(&'static str, OsString)>,
+) -> io::Result<Output> {
+    let mut stdout = tempfile::tempfile()?;
+    let mut stderr = tempfile::tempfile()?;
+    let status = Command::new(path)
+        .arg(letter.to_string())
+        .envs(env)
+        .stdin(Stdio::null())
+        .stdout(stdout.try_clone()?)
+        .stderr(stderr.try_clone()?)
+        .status()?;
+    Ok(Output {
+        status,
+        stdout: read_back(&mut stdout)?,
+        stderr: read_back(&mut stderr)?,
+    })
+}
+
+fn read_back(file: &mut File) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    file.rewind()?;
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 /// Tells a rewritten file from an untouched one.

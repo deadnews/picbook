@@ -787,6 +787,25 @@ echo "$1 $PICUI_PAGE-$PICUI_LAST_VISIBLE_PAGE/$PICUI_PAGE_COUNT"; echo more"#;
 
 #[cfg(unix)]
 #[gpui::test]
+fn handler_is_done_when_its_script_exits(cx: &mut TestAppContext) {
+    let (root, path) = archive(1);
+    let (viewer, cx) = open(&path, cx);
+    let body = "sleep 10 &\necho started";
+    set_handler(&viewer, handler_script(root.path(), body), cx);
+    let start = std::time::Instant::now();
+
+    run_handler('o', cx);
+
+    assert!(
+        start.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        start.elapsed()
+    );
+    assert_eq!(notice_of(&viewer, cx), Some("started".into()));
+}
+
+#[cfg(unix)]
+#[gpui::test]
 fn a_second_handler_waits_for_the_first(cx: &mut TestAppContext) {
     let (root, path) = archive(1);
     let (viewer, cx) = open(&path, cx);
