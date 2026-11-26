@@ -27,6 +27,7 @@ fn main() -> ExitCode {
         .with_target(false)
         .with_writer(std::io::stderr)
         .init();
+    return_freed_memory();
     jxl_image_rs_integration::register_image_decoding_hook();
 
     let opened = match args.path.as_deref().map(Book::open).transpose() {
@@ -62,6 +63,21 @@ fn main() -> ExitCode {
     });
     ExitCode::SUCCESS
 }
+
+/// Freed pixel buffers of pages from 0.25 MP up go back to the OS.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const MMAP_THRESHOLD: i32 = 1 << 20;
+
+/// Left alone, glibc raises the threshold to 32 MiB and keeps freed decode buffers.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[expect(unsafe_code, reason = "glibc allocator tuning has no safe binding")]
+fn return_freed_memory() {
+    // SAFETY: `mallopt` takes no pointers and only changes allocator settings.
+    unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, MMAP_THRESHOLD) };
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+fn return_freed_memory() {}
 
 /// Share of the screen width taken by an archive window.
 const ARCHIVE_WIDTH: f32 = 0.6;

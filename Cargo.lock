@@ -4192,6 +4192,7 @@ dependencies = [
  "image",
  "jxl",
  "jxl-image-rs-integration",
+ "libc",
  "rayon",
  "tempfile",
  "tracing",
