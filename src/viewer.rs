@@ -20,6 +20,7 @@ use gpui::{
 };
 use tracing::warn;
 
+use self::single::Wheel;
 use crate::book::{Book, Opened, Page};
 use crate::decode::{Decoded, Dims};
 use crate::key_handler;
@@ -171,8 +172,7 @@ pub struct Viewer {
     sharpen: Option<Task<()>>,
     focus: FocusHandle,
     screen: Dims,
-    /// Wheel notches not yet turned into page steps.
-    wheel: f32,
+    wheel: Wheel,
     title: String,
     /// Books listed in the empty window, most recent first.
     recent: Vec<PathBuf>,
@@ -250,7 +250,7 @@ impl Viewer {
             sharpen: None,
             focus,
             screen,
-            wheel: 0.,
+            wheel: Wheel::default(),
             title: String::new(),
             recent: Vec::new(),
             notice: None,

@@ -294,6 +294,41 @@ fn strip_scrolls_on_wheel(cx: &mut TestAppContext) {
     assert_eq!(index, top);
 }
 
+fn wheel_down(eighths: usize, cx: &mut VisualTestContext) {
+    for _ in 0..eighths {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(50.), px(30.)),
+            delta: ScrollDelta::Lines(point(0., -3. / 8.)),
+            ..Default::default()
+        });
+    }
+}
+
+#[gpui::test]
+fn wheel_turns_one_page_per_notch_reported_short_or_long(cx: &mut TestAppContext) {
+    let root = folder(10);
+    let (viewer, cx) = open(root.path(), cx);
+
+    let mut turned = Vec::new();
+    for eighths in [7, 9, 9, 7] {
+        wheel_down(eighths, cx);
+        turned.push(viewer.read_with(cx, |viewer, _| viewer.index));
+    }
+    assert_eq!(turned, [1, 2, 3, 4]);
+}
+
+#[gpui::test]
+fn wheel_drops_partial_notches_once_still(cx: &mut TestAppContext) {
+    let root = folder(10);
+    let (viewer, cx) = open(root.path(), cx);
+
+    for _ in 0..5 {
+        wheel_down(7, cx);
+        cx.executor().advance_clock(Duration::from_secs(2));
+    }
+    assert_eq!(viewer.read_with(cx, |viewer, _| viewer.index), 5);
+}
+
 #[gpui::test]
 fn page_sizes_are_read_only_for_the_strip(cx: &mut TestAppContext) {
     let root = folder(3);

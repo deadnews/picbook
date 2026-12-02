@@ -1,5 +1,7 @@
 //! Single mode: wheel page turns, zoom, and pan.
 
+use std::time::{Duration, Instant};
+
 use gpui::{
     AnyElement, Context, MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollDelta,
     ScrollEvent, Window, div, point, prelude::*, px,
@@ -16,6 +18,42 @@ const NOTCH_PIXELS: f32 = 50.;
 const ZOOM_STEP: f32 = 1.25;
 /// Zoomed-in pages are decoded again at up to this width, the common GPU texture limit.
 const SHARP_WIDTH: u32 = 8192;
+/// A wheel still for this long starts its next notch afresh.
+const WHEEL_IDLE: Duration = Duration::from_secs(1);
+
+/// Wheel motion not yet turned into page steps.
+#[derive(Default)]
+pub(super) struct Wheel {
+    /// Motion past the last step, from -0.5 to 0.5 notches.
+    notches: f32,
+    moved_at: Option<Instant>,
+    forward: bool,
+}
+
+impl Wheel {
+    /// High-resolution wheels report a notch as a bit more or less than one.
+    #[expect(clippy::cast_possible_truncation, reason = "a few notches per event")]
+    fn steps(&mut self, notches: f32, now: Instant) -> isize {
+        if notches == 0. {
+            return 0;
+        }
+        // Wheel down scrolls content up and moves forward.
+        let forward = notches < 0.;
+        let resumed = self.forward == forward
+            && self
+                .moved_at
+                .is_some_and(|at| now.duration_since(at) <= WHEEL_IDLE);
+        if !resumed {
+            self.notches = 0.;
+        }
+        self.moved_at = Some(now);
+        self.forward = forward;
+        self.notches += notches;
+        let steps = self.notches.round();
+        self.notches -= steps;
+        -steps as isize
+    }
+}
 
 impl Viewer {
     pub(super) fn on_wheel(
@@ -32,19 +70,8 @@ impl Viewer {
             self.zoom_by(ZOOM_STEP.powf(notches), event.position, window, cx);
             return;
         }
-        if self.wheel != 0. && notches.signum() != self.wheel.signum() {
-            self.wheel = 0.;
-        }
-        self.wheel += notches;
-        // Fractional notches from high-resolution wheels may sum to just under a whole one.
-        let steps = (self.wheel + self.wheel.signum() * 1e-3).trunc();
-        if steps == 0. {
-            return;
-        }
-        self.wheel -= steps;
-        // Wheel down scrolls content up and moves forward.
-        #[expect(clippy::cast_possible_truncation, reason = "a few notches per event")]
-        self.step(-steps as isize, window, cx);
+        let steps = self.wheel.steps(notches, cx.background_executor().now());
+        self.step(steps, window, cx);
     }
 
     fn zoom_by(
