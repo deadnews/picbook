@@ -53,13 +53,16 @@ fn main() -> ExitCode {
             app_id: Some(env!("CARGO_PKG_NAME").into()),
             ..Default::default()
         };
-        let opened = cx.open_window(options, |window, cx| {
+        let opening = cx.open_window(options, |window, cx| {
             cx.new(|cx| Viewer::new(opened, state, window, cx))
         });
-        if let Err(e) = opened {
-            error!("open window: {e:#}");
-            cx.quit();
-        }
+        cx.spawn(async move |cx| {
+            if let Err(e) = opening.await {
+                error!("open window: {e:#}");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
     });
     ExitCode::SUCCESS
 }

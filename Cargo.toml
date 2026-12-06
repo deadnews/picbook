@@ -12,8 +12,8 @@ keywords    = ["image", "viewer", "cbz"]
 clap = { version = "4.6", features = ["derive"] }
 
 # UI
-gpui          = { package = "gpui-pre", version = "=0.3.14" }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.14", features = ["wayland"] }
+gpui          = { version = "0.3" }
+gpui_platform = { version = "0.3", features = ["wayland"] }
 
 # Image decoding & containers
 fast_image_resize        = { version = "6.2", features = ["rayon"] }
@@ -38,7 +38,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 libc = { version = "0.2" }
 
 [dev-dependencies]
-gpui        = { package = "gpui-pre", version = "=0.3.14", features = ["test-support"] }
+gpui        = { version = "0.3", features = ["test-support"] }
 zune-core   = { version = "0.5" }
 zune-jpegxl = { version = "0.5", default-features = false, features = ["std"] }
 
