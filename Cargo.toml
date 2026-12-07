@@ -25,10 +25,9 @@ rayon                    = { version = "1.12" }
 zip                      = { version = "9.9", default-features = false, features = ["deflate"] }
 
 # Listing & state
-alphanumeric-sort = { version = "1.5" }
-dirs              = { version = "7.0" }
-tempfile          = { version = "3.27" }
-trash             = { version = "5.4" }
+dirs     = { version = "7.0" }
+tempfile = { version = "3.27" }
+trash    = { version = "5.4" }
 
 # Error handling & logging
 anyhow             = { version = "1.0" }

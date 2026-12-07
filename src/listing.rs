@@ -23,9 +23,38 @@ fn has_extension(path: &Path, extensions: &[&str]) -> bool {
         .is_some_and(|ext| extensions.iter().any(|e| ext.eq_ignore_ascii_case(e)))
 }
 
-/// Natural order: `2.png` before `10.png`.
+/// Ignores case and compares digit runs by value; a tie falls back to plain order.
 pub fn natural_cmp(a: &str, b: &str) -> Ordering {
-    alphanumeric_sort::compare_str(a, b)
+    caseless_cmp(a, b).then_with(|| a.cmp(b))
+}
+
+fn caseless_cmp(mut a: &str, mut b: &str) -> Ordering {
+    loop {
+        let (Some(x), Some(y)) = (a.chars().next(), b.chars().next()) else {
+            return a.len().cmp(&b.len());
+        };
+        let order = if x.is_ascii_digit() && y.is_ascii_digit() {
+            let (number_a, rest_a) = split_number(a);
+            let (number_b, rest_b) = split_number(b);
+            (a, b) = (rest_a, rest_b);
+            number_a
+                .len()
+                .cmp(&number_b.len())
+                .then_with(|| number_a.cmp(number_b))
+        } else {
+            (a, b) = (&a[x.len_utf8()..], &b[y.len_utf8()..]);
+            x.to_lowercase().cmp(y.to_lowercase())
+        };
+        if order.is_ne() {
+            return order;
+        }
+    }
+}
+
+/// The digits `s` starts with, leading zeros stripped, and the rest of `s`.
+fn split_number(s: &str) -> (&str, &str) {
+    let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
+    (s[..end].trim_start_matches('0'), &s[end..])
 }
 
 /// All images below `dir`, recursively.

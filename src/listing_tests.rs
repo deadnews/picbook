@@ -31,6 +31,35 @@ fn walked(root: &TempDir) -> Vec<String> {
         .collect()
 }
 
+fn sorted(mut names: Vec<&str>) -> Vec<&str> {
+    names.sort_by(|a, b| natural_cmp(a, b));
+    names
+}
+
+#[test]
+fn natural_order_ignores_case_and_compares_other_characters_by_code_point() {
+    assert_eq!(
+        sorted(vec!["Zeta", "alpha", "_x", "[x]"]),
+        ["[x]", "_x", "alpha", "Zeta"]
+    );
+    assert_eq!(sorted(vec!["Éte 10", "éte 2"]), ["éte 2", "Éte 10"]);
+}
+
+#[test]
+fn natural_order_compares_numbers_by_value() {
+    assert_eq!(
+        sorted(vec!["ch 10", "Ch 3", "ch 2", "ch 02a"]),
+        ["ch 2", "ch 02a", "Ch 3", "ch 10"]
+    );
+}
+
+#[test]
+fn natural_order_breaks_ties_by_the_plain_name() {
+    assert_eq!(natural_cmp("B", "b"), Ordering::Less);
+    assert_eq!(natural_cmp("b", "B"), Ordering::Greater);
+    assert_eq!(natural_cmp("007", "7"), Ordering::Less);
+}
+
 #[test]
 fn walk_sorts_naturally_files_before_folders() {
     let root = tree(&[
