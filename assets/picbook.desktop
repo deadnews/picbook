@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=picui
+Name=Picbook
 GenericName=Image Viewer
 Comment=Minimal image and comic book viewer
 Keywords=image;picture;photo;comic;manga;cbz;
-Exec=picui %f
-Icon=picui
+Exec=picbook %f
+Icon=picbook
 Terminal=false
 Categories=Graphics;Viewer;
 MimeType=image/png;image/jpeg;image/webp;image/jxl;image/bmp;image/tiff;application/vnd.comicbook+zip;

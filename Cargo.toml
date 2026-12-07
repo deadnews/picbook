@@ -1,10 +1,10 @@
 [package]
-name        = "picui"
+name        = "picbook"
 description = "Minimal image and comic book viewer"
 version     = "0.0.0"
 edition     = "2024"
 license     = "MIT"
-repository  = "https://github.com/deadnews/picui"
+repository  = "https://github.com/deadnews/picbook"
 keywords    = ["image", "viewer", "cbz"]
 
 [dependencies]

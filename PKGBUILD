@@ -1,12 +1,12 @@
 # Maintainer: deadnews <deadnewsgit@gmail.com>
 
-name="picui"
+name="picbook"
 pkgname="${name}-bin"
 pkgver="0.0.0"
 pkgrel=1
 pkgdesc="Minimal image and comic book viewer"
 arch=("x86_64")
-url="https://github.com/deadnews/picui"
+url="https://github.com/deadnews/picbook"
 license=("MIT")
 provides=("${name}")
 conflicts=("${name}")

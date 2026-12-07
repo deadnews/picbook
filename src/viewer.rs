@@ -28,7 +28,7 @@ use crate::layout::Zoom;
 use crate::state::{self, Files, Position, WindowSize};
 
 actions!(
-    picui,
+    picbook,
     [
         NextPage,
         PrevPage,
@@ -50,14 +50,14 @@ actions!(
 
 /// Runs the key handler with the letter typed after `x`.
 #[derive(Clone, PartialEq, Action)]
-#[action(namespace = picui, no_json)]
+#[action(namespace = picbook, no_json)]
 struct RunHandler {
     letter: char,
 }
 
 /// Opens a book listed in the empty window, counted from 0.
 #[derive(Clone, PartialEq, Action)]
-#[action(namespace = picui, no_json)]
+#[action(namespace = picbook, no_json)]
 struct OpenRecent {
     index: usize,
 }

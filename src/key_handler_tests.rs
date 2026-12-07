@@ -25,14 +25,14 @@ fn archive_pages_name_the_archive_and_the_stored_entry() {
 
     let env = env_map(&book, 0, 1);
 
-    assert_eq!(env["PICUI_ARCHIVE"], path.as_os_str());
-    assert_eq!(env["PICUI_ARCHIVE_NAME"], "book");
-    assert_eq!(env["PICUI_ARCHIVE_ENTRY"], "./p/1.png");
-    assert_eq!(env["PICUI_PAGE_NAME"], "1.png");
-    assert_eq!(env["PICUI_PAGE"], "1");
-    assert_eq!(env["PICUI_LAST_VISIBLE_PAGE"], "2");
-    assert_eq!(env["PICUI_PAGE_COUNT"], "2");
-    assert!(!env.contains_key("PICUI_IMAGE"));
+    assert_eq!(env["PICBOOK_ARCHIVE"], path.as_os_str());
+    assert_eq!(env["PICBOOK_ARCHIVE_NAME"], "book");
+    assert_eq!(env["PICBOOK_ARCHIVE_ENTRY"], "./p/1.png");
+    assert_eq!(env["PICBOOK_PAGE_NAME"], "1.png");
+    assert_eq!(env["PICBOOK_PAGE"], "1");
+    assert_eq!(env["PICBOOK_LAST_VISIBLE_PAGE"], "2");
+    assert_eq!(env["PICBOOK_PAGE_COUNT"], "2");
+    assert!(!env.contains_key("PICBOOK_IMAGE"));
 }
 
 #[test]
@@ -45,11 +45,15 @@ fn folder_pages_name_the_image() {
 
     let env = env_map(&book, 1, 1);
 
-    assert_eq!(env["PICUI_IMAGE"], book.pages[1].file().as_os_str());
-    assert_eq!(env["PICUI_PAGE_NAME"], "2.png");
-    assert_eq!(env["PICUI_PAGE"], "2");
-    assert_eq!(env["PICUI_PAGE_COUNT"], "3");
-    for name in ["PICUI_ARCHIVE", "PICUI_ARCHIVE_NAME", "PICUI_ARCHIVE_ENTRY"] {
+    assert_eq!(env["PICBOOK_IMAGE"], book.pages[1].file().as_os_str());
+    assert_eq!(env["PICBOOK_PAGE_NAME"], "2.png");
+    assert_eq!(env["PICBOOK_PAGE"], "2");
+    assert_eq!(env["PICBOOK_PAGE_COUNT"], "3");
+    for name in [
+        "PICBOOK_ARCHIVE",
+        "PICBOOK_ARCHIVE_NAME",
+        "PICBOOK_ARCHIVE_ENTRY",
+    ] {
         assert!(!env.contains_key(name), "{name}");
     }
 }

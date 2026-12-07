@@ -811,7 +811,7 @@ fn handler_output_and_errors_show_their_first_line(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(100.), px(250.)));
     cx.run_until_parked();
     let body = r#"[ "$1" = f ] && { echo "failed" >&2; exit 1; }
-echo "$1 $PICUI_PAGE-$PICUI_LAST_VISIBLE_PAGE/$PICUI_PAGE_COUNT"; echo more"#;
+echo "$1 $PICBOOK_PAGE-$PICBOOK_LAST_VISIBLE_PAGE/$PICBOOK_PAGE_COUNT"; echo more"#;
     set_handler(&viewer, handler_script(root.path(), body), cx);
 
     run_handler('a', cx);
@@ -868,7 +868,7 @@ fn archive_removed_by_the_handler_gives_way_to_the_next(cx: &mut TestAppContext)
     let (viewer, cx) = open(&root.path().join("1.cbz"), cx);
     set_handler(
         &viewer,
-        handler_script(root.path(), r#"rm "$PICUI_ARCHIVE""#),
+        handler_script(root.path(), r#"rm "$PICBOOK_ARCHIVE""#),
         cx,
     );
 
@@ -885,7 +885,7 @@ fn image_removed_by_the_handler_leaves_the_book(cx: &mut TestAppContext) {
     let (viewer, cx) = open(root.path(), cx);
     set_handler(
         &viewer,
-        handler_script(scripts.path(), r#"rm "$PICUI_IMAGE""#),
+        handler_script(scripts.path(), r#"rm "$PICBOOK_IMAGE""#),
         cx,
     );
 
@@ -901,7 +901,7 @@ fn rewritten_archive_reopens_at_the_same_page_clamped(cx: &mut TestAppContext) {
     let shorter = root.path().join("shorter.cbz");
     write_archive(&shorter, 2);
     let (viewer, cx) = open(&path, cx);
-    let body = format!(r#"cp '{}' "$PICUI_ARCHIVE""#, shorter.display());
+    let body = format!(r#"cp '{}' "$PICBOOK_ARCHIVE""#, shorter.display());
     set_handler(&viewer, handler_script(root.path(), &body), cx);
     cx.dispatch_action(LastPage);
     cx.run_until_parked();
@@ -920,7 +920,7 @@ fn rewritten_archive_keeps_the_spot_within_the_page(cx: &mut TestAppContext) {
     let copy = root.path().join("copy.cbz");
     write_archive(&copy, 10);
     let (viewer, cx) = open(&path, cx);
-    let body = format!(r#"cp '{}' "$PICUI_ARCHIVE""#, copy.display());
+    let body = format!(r#"cp '{}' "$PICBOOK_ARCHIVE""#, copy.display());
     set_handler(&viewer, handler_script(root.path(), &body), cx);
     scroll_halfway_into_page_2(&viewer, cx);
 

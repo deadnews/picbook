@@ -1,8 +1,9 @@
 .PHONY: desktop
 
-# The entry runs this checkout's `make build` output instead of `picui` from PATH.
+# Runs this checkout's build next to an installed `picbook`, sharing its state.
 desktop:
 	install -d ~/.local/share/applications
-	sed 's|^Exec=picui|Exec=$(CURDIR)/target/preview/picui|' assets/picui.desktop \
-		> ~/.local/share/applications/picui.desktop
-	install -Dm644 assets/picui.svg ~/.local/share/icons/hicolor/scalable/apps/picui.svg
+	sed -e 's|^Exec=picbook|Exec=$(CURDIR)/target/preview/picbook|' \
+		-e 's|^Name=.*|& (preview)|' \
+		assets/picbook.desktop > ~/.local/share/applications/picbook-preview.desktop
+	install -Dm644 assets/picbook.svg ~/.local/share/icons/hicolor/scalable/apps/picbook.svg

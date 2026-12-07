@@ -38,8 +38,11 @@ commit_parsers = [
   { message = "^revert", group = "<!-- 9 -->Revert" },
 ]
 
+[bump]
+initial_tag = "v0.1.0"
+
 [changelog]
-postprocessors = [{ pattern = '<REPO>', replace = "https://github.com/deadnews/picui" }]
+postprocessors = [{ pattern = '<REPO>', replace = "https://github.com/deadnews/picbook" }]
 header = """
 # Changelog\n
 """

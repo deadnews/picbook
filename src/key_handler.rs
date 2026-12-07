@@ -22,27 +22,27 @@ pub fn path() -> Option<PathBuf> {
 /// Variables for page `index`; page numbers count from 1, as in the title.
 pub fn env(book: &Book, index: usize, last_visible: usize) -> Vec<(&'static str, OsString)> {
     let mut env = vec![
-        ("PICUI_PAGE", (index + 1).to_string().into()),
+        ("PICBOOK_PAGE", (index + 1).to_string().into()),
         (
-            "PICUI_LAST_VISIBLE_PAGE",
+            "PICBOOK_LAST_VISIBLE_PAGE",
             (last_visible + 1).to_string().into(),
         ),
-        ("PICUI_PAGE_COUNT", book.pages.len().to_string().into()),
+        ("PICBOOK_PAGE_COUNT", book.pages.len().to_string().into()),
     ];
     match &book.pages[index] {
         Page::Entry { archive, name } => {
             let archive_name = archive.file_stem().unwrap_or_default();
-            env.push(("PICUI_ARCHIVE", archive.as_os_str().into()));
-            env.push(("PICUI_ARCHIVE_NAME", archive_name.into()));
-            env.push(("PICUI_ARCHIVE_ENTRY", name.into()));
+            env.push(("PICBOOK_ARCHIVE", archive.as_os_str().into()));
+            env.push(("PICBOOK_ARCHIVE_NAME", archive_name.into()));
+            env.push(("PICBOOK_ARCHIVE_ENTRY", name.into()));
             env.push((
-                "PICUI_PAGE_NAME",
+                "PICBOOK_PAGE_NAME",
                 listing::file_name(Path::new(name)).into(),
             ));
         }
         Page::File(path) => {
-            env.push(("PICUI_IMAGE", path.into()));
-            env.push(("PICUI_PAGE_NAME", listing::file_name(path).into()));
+            env.push(("PICBOOK_IMAGE", path.into()));
+            env.push(("PICBOOK_PAGE_NAME", listing::file_name(path).into()));
         }
     }
     env
