@@ -1,9 +1,12 @@
 use std::io::Cursor;
 use std::sync::Once;
 
-use image::{GrayImage, ImageFormat, Luma, Rgb, RgbImage, Rgba};
+use image::codecs::png::PngEncoder;
+use image::{
+    ExtendedColorType, GrayImage, ImageEncoder, ImageFormat, Luma, Rgb, RgbImage, Rgba,
+};
 use zune_core::bit_depth::BitDepth;
-use zune_core::colorspace::ColorSpace;
+use zune_core::colorspace::{ColorPrimaries, ColorSpace, SingleColorPrimary};
 use zune_core::options::EncoderOptions;
 use zune_jpegxl::JxlSimpleEncoder;
 
@@ -97,6 +100,55 @@ fn every_layout_becomes_bgra_at_the_limit() {
     }
 }
 
+/// PNG of a 2x2 image filled with `pixel`, tagged with `icc`.
+fn tagged_png(pixel: [u8; 3], icc: Option<Vec<u8>>) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let mut encoder = PngEncoder::new(&mut bytes);
+    if let Some(icc) = icc {
+        encoder.set_icc_profile(icc).unwrap();
+    }
+    let image = RgbImage::from_pixel(2, 2, Rgb(pixel));
+    encoder
+        .write_image(image.as_raw(), 2, 2, ExtendedColorType::Rgb8)
+        .unwrap();
+    bytes
+}
+
+const P3_ORANGE: [u8; 3] = [200, 100, 50];
+/// `P3_ORANGE` in sRGB, from the P3 and sRGB primaries and the sRGB curve.
+const P3_ORANGE_IN_SRGB: [u8; 3] = [215, 93, 31];
+
+#[track_caller]
+fn assert_near(decoded: &Decoded, rgb: [u8; 3]) {
+    let [b, g, r, a] = first_pixel(decoded);
+    let near = (0..3).all(|i| [r, g, b][i].abs_diff(rgb[i]) <= 2);
+    assert!(near && a == 255, "{:?}", [r, g, b, a]);
+}
+
+#[test]
+fn display_p3_pixels_become_srgb_while_untagged_stay() {
+    let p3 = ColorProfile::new_display_p3().encode().unwrap();
+
+    let untagged = decode(tagged_png(P3_ORANGE, None), NO_LIMIT, 0).unwrap();
+    let tagged = decode(tagged_png(P3_ORANGE, Some(p3.clone())), NO_LIMIT, 0).unwrap();
+
+    assert_eq!(first_pixel(&untagged), [50, 100, 200, 255]);
+    assert_near(&tagged, P3_ORANGE_IN_SRGB);
+    assert!(srgb_transform(&p3, Layout::Rgba).is_some());
+}
+
+#[test]
+fn srgb_tagged_pixels_stay_as_decoded() {
+    let srgb = ColorProfile::new_srgb().encode().unwrap();
+
+    let untagged = decode(tagged_png(P3_ORANGE, None), NO_LIMIT, 0).unwrap();
+    let tagged = decode(tagged_png(P3_ORANGE, Some(srgb.clone())), NO_LIMIT, 0).unwrap();
+
+    assert_eq!(tagged.tiles[0].as_bytes(0), untagged.tiles[0].as_bytes(0));
+    assert!(srgb_transform(&srgb, Layout::Rgb).is_none());
+    assert!(srgb_transform(&srgb, Layout::Rgba).is_none());
+}
+
 /// Lossless JPEG XL of a 3x2 image filled with `pixel`.
 fn jxl(colorspace: ColorSpace, pixel: &[u8]) -> Vec<u8> {
     let data = pixel.repeat(6);
@@ -106,6 +158,34 @@ fn jxl(colorspace: ColorSpace, pixel: &[u8]) -> Vec<u8> {
         .encode(&mut bytes)
         .unwrap();
     bytes
+}
+
+/// Lossless JPEG XL of a 3x2 RGB image filled with `pixel`, in Display P3.
+fn p3_jxl(pixel: [u8; 3]) -> Vec<u8> {
+    let point = |x, y| SingleColorPrimary { x, y, z: 0. };
+    let p3 = ColorPrimaries {
+        red: point(0.680, 0.320),
+        green: point(0.265, 0.690),
+        blue: point(0.150, 0.060),
+        white_point: point(0.3127, 0.3290),
+    };
+    let data = pixel.repeat(6);
+    let options = EncoderOptions::new(3, 2, ColorSpace::RGB, BitDepth::Eight);
+    let mut bytes = Vec::new();
+    JxlSimpleEncoder::new(&data, options)
+        .set_color_primaries(p3)
+        .encode(&mut bytes)
+        .unwrap();
+    bytes
+}
+
+#[test]
+fn display_p3_jxl_becomes_srgb_while_srgb_jxl_stays() {
+    let srgb = decode(jxl(ColorSpace::RGB, &P3_ORANGE), NO_LIMIT, 0).unwrap();
+    let p3 = decode(p3_jxl(P3_ORANGE), NO_LIMIT, 0).unwrap();
+
+    assert_eq!(first_pixel(&srgb), [50, 100, 200, 255]);
+    assert_near(&p3, P3_ORANGE_IN_SRGB);
 }
 
 fn pixel(decoded: &Decoded, x: usize, y: usize) -> [u8; 4] {

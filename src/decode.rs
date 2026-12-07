@@ -10,9 +10,11 @@ use gpui::RenderImage;
 use image::metadata::Orientation;
 use image::{DynamicImage, Frame, ImageDecoder, ImageReader, Limits, RgbaImage};
 use jxl::api::{
-    Event, ExtraChannel, JxlColorType, JxlDataFormat, JxlDecoder, JxlDecoderOptions,
-    JxlOutputBuffer, JxlParallelRunner, JxlParallelRunnerFun, JxlPixelFormat,
+    Event, ExtraChannel, JxlColorProfile, JxlColorType, JxlDataFormat, JxlDecoder,
+    JxlDecoderOptions, JxlOutputBuffer, JxlParallelRunner, JxlParallelRunnerFun,
+    JxlPixelFormat,
 };
+use moxcms::{ColorProfile, DataColorSpace, Transform8BitExecutor, TransformOptions};
 use rayon::prelude::*;
 
 /// Taller images are split into tiles to stay under GPU texture size limits.
@@ -59,13 +61,20 @@ struct Pixels {
     data: Vec<u8>,
     dims: Dims,
     layout: Layout,
+    /// `None` leaves the pixels as decoded.
+    to_srgb: Option<Arc<Transform8BitExecutor>>,
 }
 
 /// Decodes `bytes`, downscaling to fit into `limit`
 /// and turning clockwise by `turns` quarter turns.
 pub fn decode(bytes: Vec<u8>, limit: Dims, turns: u8) -> Result<Decoded> {
     let file_size = bytes.len();
-    let Pixels { data, dims, layout } = if is_jxl(&bytes) {
+    let Pixels {
+        data,
+        dims,
+        layout,
+        to_srgb,
+    } = if is_jxl(&bytes) {
         decode_jxl(&bytes)?
     } else {
         decode_image(bytes)?
@@ -77,6 +86,11 @@ pub fn decode(bytes: Vec<u8>, limit: Dims, turns: u8) -> Result<Decoded> {
         data
     } else {
         resize(data, dims, target, layout)?
+    };
+    // Converting after downscaling touches fewer pixels.
+    let data = match to_srgb {
+        Some(transform) => convert(transform.as_ref(), &data)?,
+        None => data,
     };
     let data = turn(data, target, turns, layout);
     let target = turned(target, turns);
@@ -121,6 +135,8 @@ fn turn(pixels: Vec<u8>, dims: Dims, turns: u8, layout: Layout) -> Vec<u8> {
 fn decode_image(bytes: Vec<u8>) -> Result<Pixels> {
     let mut decoder = open(Cursor::new(bytes))?;
     let orientation = decoder.orientation().context("read orientation")?;
+    // A broken profile shouldn't hide the image.
+    let icc = decoder.icc_profile().ok().flatten();
     let mut image = DynamicImage::from_decoder(decoder).context("decode")?;
     image.apply_orientation(orientation);
     let dims = Dims {
@@ -135,7 +151,51 @@ fn decode_image(bytes: Vec<u8>) -> Result<Pixels> {
     } else {
         (image.into_luma8().into_raw(), Layout::Gray)
     };
-    Ok(Pixels { data, dims, layout })
+    let to_srgb = icc.and_then(|icc| srgb_transform(&icc, layout));
+    Ok(Pixels {
+        data,
+        dims,
+        layout,
+        to_srgb,
+    })
+}
+
+/// `None` for gray pixels, sRGB profiles, and profiles that aren't usable RGB ones.
+fn srgb_transform(icc: &[u8], layout: Layout) -> Option<Arc<Transform8BitExecutor>> {
+    let layout = match layout {
+        Layout::Gray => return None,
+        Layout::Rgb => moxcms::Layout::Rgb,
+        Layout::Rgba => moxcms::Layout::Rgba,
+    };
+    let profile = ColorProfile::new_from_slice(icc).ok()?;
+    if profile.color_space != DataColorSpace::Rgb {
+        return None;
+    }
+    let srgb = ColorProfile::new_srgb();
+    profile
+        .create_transform_8bit(layout, &srgb, layout, TransformOptions::default())
+        .ok()
+        .filter(|transform| !is_near_identity(transform.as_ref()))
+}
+
+/// Whether `transform` moves no channel of a sample by more than one level, as sRGB does.
+fn is_near_identity(transform: &Transform8BitExecutor) -> bool {
+    // Varied colors in whole pixels of either 3 or 4 channels.
+    let sample: Vec<u8> = (0..252u8).map(|i| i.wrapping_mul(97)).collect();
+    let mut converted = vec![0; sample.len()];
+    transform.transform(&sample, &mut converted).is_ok()
+        && sample
+            .iter()
+            .zip(&converted)
+            .all(|(a, b)| a.abs_diff(*b) <= 1)
+}
+
+fn convert(transform: &Transform8BitExecutor, pixels: &[u8]) -> Result<Vec<u8>> {
+    let mut converted = vec![0; pixels.len()];
+    transform
+        .transform(pixels, &mut converted)
+        .context("convert to srgb")?;
+    Ok(converted)
 }
 
 fn is_jxl(bytes: &[u8]) -> bool {
@@ -177,6 +237,11 @@ fn decode_jxl(mut bytes: &[u8]) -> Result<Pixels> {
             extra_channel_format: vec![None; channels],
         })
         .context("set pixel format")?;
+    // Read after the pixel format, which can change the output profile.
+    let to_srgb = decoder
+        .output_color_profile()
+        .and_then(JxlColorProfile::try_as_icc)
+        .and_then(|icc| srgb_transform(&icc, layout));
 
     let row_bytes = width.saturating_mul(layout.pixel_type().size());
     ensure_size(u64::try_from(row_bytes.saturating_mul(height)).unwrap_or(u64::MAX))?;
@@ -200,7 +265,12 @@ fn decode_jxl(mut bytes: &[u8]) -> Result<Pixels> {
         width: u32::try_from(width).context("image too wide")?,
         height: u32::try_from(height).context("image too tall")?,
     };
-    Ok(Pixels { data, dims, layout })
+    Ok(Pixels {
+        data,
+        dims,
+        layout,
+        to_srgb,
+    })
 }
 
 /// Runs jxl-rs work on the global rayon pool.
