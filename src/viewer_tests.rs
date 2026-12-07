@@ -102,6 +102,11 @@ fn shown(viewer: &Entity<Viewer>, cx: &mut VisualTestContext) -> Arc<Decoded> {
     viewer.read_with(cx, |viewer, _| viewer.shown.clone().unwrap())
 }
 
+fn tile_size(decoded: &Decoded) -> (i32, i32) {
+    let size = decoded.tiles[0].size(0);
+    (size.width.0, size.height.0)
+}
+
 fn in_atlas(decoded: &Decoded, cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| window.has_image_atlas_entry(&decoded.tiles[0]))
 }
@@ -719,6 +724,96 @@ fn corrupt_archives_are_skipped_by_book_keys_and_after_trash(cx: &mut TestAppCon
 
     trash(&viewer, 0, cx);
     assert_eq!(source(&viewer, cx).as_deref(), Some("3.cbz"));
+}
+
+fn zoom(viewer: &Entity<Viewer>, cx: &mut VisualTestContext) -> Option<Zoom> {
+    viewer.read_with(cx, |viewer, _| viewer.zoom)
+}
+
+#[gpui::test]
+fn equals_toggles_one_to_one_from_a_full_resolution_decode(cx: &mut TestAppContext) {
+    let root = tempfile::tempdir().unwrap();
+    let image = RgbaImage::from_pixel(8000, 10, Rgba([10, 20, 30, 255]));
+    image.save(root.path().join("wide.png")).unwrap();
+    cx.update(bind_keys);
+    let (viewer, cx) = open(root.path(), cx);
+    cx.simulate_scale_factor_change(1.75);
+    cx.run_until_parked();
+    assert!(tile_size(&shown(&viewer, cx)).0 < 8000);
+
+    cx.simulate_keystrokes("=");
+    cx.run_until_parked();
+    assert_eq!(zoom(&viewer, cx).map(|zoom| zoom.scale), Some(1.));
+    assert_eq!(tile_size(&shown(&viewer, cx)).0, 8000);
+
+    cx.simulate_keystrokes("=");
+    assert_eq!(zoom(&viewer, cx), None);
+}
+
+#[gpui::test]
+fn one_to_one_shrinks_a_page_upscaled_to_fit(cx: &mut TestAppContext) {
+    let root = folder(1);
+    let (viewer, cx) = open(root.path(), cx);
+    cx.simulate_resize(size(px(400.), px(400.)));
+    cx.run_until_parked();
+    let fit = viewer.update_in(cx, |_, window, _| {
+        Zoom::fit(dims(100, 100), device_viewport(window)).scale
+    });
+    assert!(fit > 1., "{fit}");
+
+    cx.dispatch_action(ActualSize);
+    assert_eq!(zoom(&viewer, cx).map(|zoom| zoom.scale), Some(1.));
+    cx.dispatch_action(ActualSize);
+    assert_eq!(zoom(&viewer, cx), None);
+}
+
+#[gpui::test]
+fn page_turn_and_rotation_return_from_one_to_one_to_fit(cx: &mut TestAppContext) {
+    let root = folder(2);
+    let (viewer, cx) = open(root.path(), cx);
+
+    cx.dispatch_action(ActualSize);
+    assert!(zoom(&viewer, cx).is_some());
+    cx.dispatch_action(NextPage);
+    assert_eq!(zoom(&viewer, cx), None);
+
+    cx.run_until_parked();
+    cx.dispatch_action(ActualSize);
+    assert!(zoom(&viewer, cx).is_some());
+    cx.dispatch_action(Rotate);
+    assert_eq!(zoom(&viewer, cx), None);
+}
+
+#[gpui::test]
+fn one_to_one_pressed_while_the_page_loads_gets_a_full_resolution_decode(
+    cx: &mut TestAppContext,
+) {
+    let root = tempfile::tempdir().unwrap();
+    for page in 0..5 {
+        let image = RgbaImage::from_pixel(8000, 10, Rgba([10, 20, 30, 255]));
+        image.save(root.path().join(format!("{page}.png"))).unwrap();
+    }
+    let (viewer, cx) = open(root.path(), cx);
+
+    viewer.update_in(cx, |viewer, window, cx| {
+        viewer.go_to(4, window, cx);
+        viewer.toggle_actual_size(&ActualSize, window, cx);
+    });
+    cx.run_until_parked();
+
+    assert_eq!(viewer.read_with(cx, |viewer, _| viewer.index), 4);
+    assert_eq!(zoom(&viewer, cx).map(|zoom| zoom.scale), Some(1.));
+    assert_eq!(tile_size(&shown(&viewer, cx)).0, 8000);
+}
+
+#[gpui::test]
+fn one_to_one_does_nothing_in_strip_mode(cx: &mut TestAppContext) {
+    let (_root, path) = archive(2);
+    let (viewer, cx) = open(&path, cx);
+
+    cx.dispatch_action(ActualSize);
+
+    assert_eq!(zoom(&viewer, cx), None);
 }
 
 #[gpui::test]

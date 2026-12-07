@@ -7,7 +7,7 @@ use gpui::{
     ScrollEvent, Window, div, point, prelude::*, px,
 };
 
-use super::{Drag, Mode, Rotate, Slot, Viewer, device_viewport, notice, tiles};
+use super::{ActualSize, Drag, Mode, Rotate, Slot, Viewer, device_viewport, notice, tiles};
 use crate::decode::Dims;
 use crate::layout::Zoom;
 
@@ -95,13 +95,40 @@ impl Viewer {
         cx.notify();
     }
 
+    #[expect(
+        clippy::float_cmp,
+        reason = "`actual_size` sets the scale to exactly 1"
+    )]
+    pub(super) fn toggle_actual_size(
+        &mut self,
+        _: &ActualSize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.mode != Mode::Single {
+            return;
+        }
+        let Some(dims) = self.shown.as_ref().map(|d| d.dims) else {
+            return;
+        };
+        if self.zoom.is_some_and(|zoom| zoom.scale == 1.) {
+            self.zoom = None;
+        } else {
+            let viewport = device_viewport(window);
+            let zoom = self.zoom.unwrap_or_else(|| Zoom::fit(dims, viewport));
+            self.zoom = Some(zoom.actual_size(dims, viewport));
+            self.sharpen(cx);
+        }
+        cx.notify();
+    }
+
     /// Decodes the current page again at full resolution when zooming in needs it.
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         clippy::cast_precision_loss
     )]
-    fn sharpen(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn sharpen(&mut self, cx: &mut Context<Self>) {
         let (Some(zoom), Some(Slot::Ready(decoded))) =
             (self.zoom, self.slots.get(&self.index))
         else {

@@ -37,6 +37,18 @@ fn zoom_keeps_point_under_cursor() {
 }
 
 #[test]
+fn actual_size_keeps_the_point_at_the_viewport_center() {
+    let (dims, viewport) = (dims(1000, 1000), viewport(500., 500.));
+    let zoom = Zoom {
+        scale: 2.,
+        center: point(400., -200.),
+    };
+    let actual = zoom.actual_size(dims, viewport);
+    assert_eq!(actual.scale, 1.);
+    assert_eq!(actual.center, point(200., -100.));
+}
+
+#[test]
 fn zoom_centers_axes_smaller_than_viewport() {
     let (dims, viewport) = (dims(1000, 100), viewport(1000., 1000.));
     let zoom = Zoom::fit(dims, viewport)

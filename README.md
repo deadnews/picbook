@@ -43,6 +43,7 @@ picbook             # empty window: recent folders and archives; drop a path or 
 | wheel                       | next / previous page                |
 | `Ctrl` + wheel              | zoom at the cursor                  |
 | drag                        | pan a zoomed page                   |
+| `=`                         | toggle fit / 1:1 pixels             |
 | `Right` `Space` `PageDown`  | next page                           |
 | `Left` `Backspace` `PageUp` | previous page                       |
 | `Home` `End`                | first / last page                   |
@@ -58,7 +59,8 @@ picbook             # empty window: recent folders and archives; drop a path or 
 | `Esc`                       | back to the empty window, then quit |
 | `q`                         | quit                                |
 
-- Zoom and rotation work in single mode only.
+- Zoom, 1:1, and rotation work in single mode only.
+- 1:1 is one image pixel per physical screen pixel, whatever the display scale.
 - Trashing an archive page trashes the whole archive and opens the next one in its folder.
 
 ## Key handler

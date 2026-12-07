@@ -89,6 +89,8 @@ impl Viewer {
         }
         if index == self.index {
             self.ensure_kept(cx);
+            // The page may have been zoomed while it loaded.
+            self.sharpen(cx);
         }
         self.strip.remeasure_items(index..index + 1);
         cx.notify();

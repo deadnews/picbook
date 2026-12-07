@@ -38,6 +38,7 @@ actions!(
         ToggleGap,
         ToggleFullscreen,
         Rotate,
+        ActualSize,
         Open,
         Trash,
         NextBook,
@@ -96,6 +97,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("g", ToggleGap, None),
         KeyBinding::new("f", ToggleFullscreen, None),
         KeyBinding::new("ctrl-r", Rotate, None),
+        KeyBinding::new("=", ActualSize, None),
         KeyBinding::new("o", Open, None),
         KeyBinding::new("ctrl-delete", Trash, None),
         KeyBinding::new("ctrl-right", NextBook, None),
@@ -584,6 +586,7 @@ impl Render for Viewer {
             .on_action(cx.listener(Self::toggle_mode))
             .on_action(cx.listener(Self::toggle_gap))
             .on_action(cx.listener(Self::rotate))
+            .on_action(cx.listener(Self::toggle_actual_size))
             .on_action(cx.listener(|_, _: &Open, window, cx| Self::prompt_open(window, cx)))
             .on_action(cx.listener(Self::trash))
             .on_action(cx.listener(Self::next_book))

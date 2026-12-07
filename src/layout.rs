@@ -53,6 +53,13 @@ impl Zoom {
         Some(Self { scale, center }.clamped(dims, viewport))
     }
 
+    /// One source pixel per device pixel, keeping the image point at the viewport center.
+    pub fn actual_size(self, dims: Dims, viewport: Size<f32>) -> Self {
+        let ratio = 1. / self.scale;
+        let center = point(self.center.x * ratio, self.center.y * ratio);
+        Self { scale: 1., center }.clamped(dims, viewport)
+    }
+
     pub fn pan_by(self, delta: Point<f32>, dims: Dims, viewport: Size<f32>) -> Self {
         let center = point(self.center.x + delta.x, self.center.y + delta.y);
         Self { center, ..self }.clamped(dims, viewport)
