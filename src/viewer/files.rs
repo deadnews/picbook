@@ -1,12 +1,12 @@
-//! Changes to the files under the book: trash, archive switching, and the key handler.
+//! Changes to the files under the book: trash, book switching, and the key handler.
 
 use std::cmp::Ordering;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use gpui::{Context, Window};
 use tracing::warn;
 
-use super::{Mode, NextArchive, PrevArchive, RunHandler, Trash, Viewer};
+use super::{Mode, NextBook, PrevBook, RunHandler, Trash, Viewer};
 use crate::book::{Book, Opened};
 use crate::key_handler::{self, Stamp};
 use crate::listing;
@@ -40,33 +40,31 @@ impl Viewer {
         .detach();
     }
 
-    pub(super) fn next_archive(
+    pub(super) fn next_book(
         &mut self,
-        _: &NextArchive,
+        _: &NextBook,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.open_sibling(true, window, cx);
     }
 
-    pub(super) fn prev_archive(
+    pub(super) fn prev_book(
         &mut self,
-        _: &PrevArchive,
+        _: &PrevBook,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.open_sibling(false, window, cx);
     }
 
-    /// Archive books only: folder books never step to sibling folders.
     fn open_sibling(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(book) = self.book.as_ref().filter(|book| book.is_archive) else {
-            return;
-        };
-        match sibling_archive(&book.source, forward) {
-            Some(path) => self.open_path(&path, window, cx),
-            None if forward => self.show_notice("last archive", cx),
-            None => self.show_notice("first archive", cx),
+        let Some(book) = &self.book else { return };
+        let kind = if book.is_archive { "archive" } else { "folder" };
+        let side = if forward { "next" } else { "previous" };
+        match sibling_book(&book.source, book.is_archive, forward) {
+            Some(opened) => self.load_book(opened, window, cx),
+            None => self.show_notice(format!("no {side} {kind}"), cx),
         }
     }
 
@@ -86,13 +84,11 @@ impl Viewer {
         if let Some(book) = &self.book {
             if book.is_archive {
                 if book.source == path {
-                    let next =
-                        sibling_archive(path, true).or_else(|| sibling_archive(path, false));
+                    let next = sibling_book(path, true, true)
+                        .or_else(|| sibling_book(path, true, false));
                     self.close_book(window, cx);
-                    match next.as_deref().map(Book::open) {
-                        Some(Ok(opened)) => self.load_book(opened, window, cx),
-                        Some(Err(e)) => warn!("{e:#}"),
-                        None => {}
+                    if let Some(opened) = next {
+                        self.load_book(opened, window, cx);
                     }
                 }
             } else if let Some(removed) = book.pages.iter().position(|p| p.file() == path) {
@@ -201,19 +197,26 @@ impl Viewer {
     }
 }
 
-/// The nearest archive after or before `path` in its folder, which may no longer hold `path`.
-fn sibling_archive(path: &Path, forward: bool) -> Option<PathBuf> {
+/// The nearest book of the same kind after or before `path` in its folder that opens;
+/// the folder may no longer hold `path`.
+fn sibling_book(path: &Path, is_archive: bool, forward: bool) -> Option<Opened> {
     let name = listing::file_name(path);
-    let mut archives = listing::archives(path.parent()?);
+    let dir = path.parent()?;
+    let mut books = if is_archive {
+        listing::archives(dir)
+    } else {
+        listing::folders(dir)
+    };
     if !forward {
-        archives.reverse();
+        books.reverse();
     }
     let side = if forward {
         Ordering::Greater
     } else {
         Ordering::Less
     };
-    archives
+    books
         .into_iter()
-        .find(|a| listing::natural_cmp(&listing::file_name(a), &name) == side)
+        .filter(|book| listing::natural_cmp(&listing::file_name(book), &name) == side)
+        .find_map(|book| Book::open(&book).inspect_err(|e| warn!("{e:#}")).ok())
 }

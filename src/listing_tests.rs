@@ -68,7 +68,7 @@ fn walk_survives_symlink_loops() {
 }
 
 #[test]
-fn archives_lists_only_archives_in_the_folder_in_natural_order() {
+fn archives_and_folders_list_the_folder_in_natural_order() {
     let root = tree(&[
         "10.cbz",
         "2.zip",
@@ -77,6 +77,8 @@ fn archives_lists_only_archives_in_the_folder_in_natural_order() {
         "dir.cbz/",
         "sub/1.cbz",
     ]);
-    let names: Vec<String> = archives(root.path()).iter().map(|p| file_name(p)).collect();
-    assert_eq!(names, ["2.zip", "10.cbz"]);
+    let names =
+        |paths: Vec<PathBuf>| -> Vec<String> { paths.iter().map(|p| file_name(p)).collect() };
+    assert_eq!(names(archives(root.path())), ["2.zip", "10.cbz"]);
+    assert_eq!(names(folders(root.path())), ["dir.cbz", "sub"]);
 }

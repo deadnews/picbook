@@ -641,7 +641,7 @@ fn strip_spot_survives_a_resize_before_page_sizes_are_read(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn archive_keys_step_through_the_folder_and_stop_at_its_ends(cx: &mut TestAppContext) {
+fn book_keys_step_through_archives_and_stop_at_the_ends(cx: &mut TestAppContext) {
     let root = tempfile::tempdir().unwrap();
     for name in ["1.cbz", "2.cbz", "10.cbz"] {
         write_archive(&root.path().join(name), 3);
@@ -655,37 +655,70 @@ fn archive_keys_step_through_the_folder_and_stop_at_its_ends(cx: &mut TestAppCon
         |cx: &mut VisualTestContext| viewer.read_with(cx, |viewer, _| viewer.notice.clone());
     cx.dispatch_action(LastPage);
 
-    cx.dispatch_action(NextArchive);
+    cx.dispatch_action(NextBook);
     cx.run_until_parked();
     assert_eq!(source(&viewer, cx).as_deref(), Some("10.cbz"));
     let saved =
         state::load::<Position>(&positions, &root.path().join("2.cbz").to_string_lossy());
     assert_eq!(saved.map(|p| p.page), Some(2));
 
-    cx.dispatch_action(NextArchive);
+    cx.dispatch_action(NextBook);
     assert_eq!(source(&viewer, cx).as_deref(), Some("10.cbz"));
-    assert_eq!(notice(cx), Some("last archive".into()));
+    assert_eq!(notice(cx), Some("no next archive".into()));
 
-    cx.dispatch_action(PrevArchive);
-    cx.dispatch_action(PrevArchive);
-    cx.dispatch_action(PrevArchive);
+    cx.dispatch_action(PrevBook);
+    cx.dispatch_action(PrevBook);
+    cx.dispatch_action(PrevBook);
     assert_eq!(source(&viewer, cx).as_deref(), Some("1.cbz"));
-    assert_eq!(notice(cx), Some("first archive".into()));
+    assert_eq!(notice(cx), Some("no previous archive".into()));
 }
 
 #[gpui::test]
-fn archive_keys_leave_a_folder_book_alone(cx: &mut TestAppContext) {
+fn book_keys_step_through_sibling_folders_skipping_those_without_images(
+    cx: &mut TestAppContext,
+) {
     let root = tempfile::tempdir().unwrap();
-    let book = root.path().join("book");
-    fs::create_dir(&book).unwrap();
-    fs::write(book.join("1.png"), png()).unwrap();
-    write_archive(&root.path().join("next.cbz"), 1);
-    let (viewer, cx) = open(&book, cx);
+    for folder in ["1", "2/sub", "3", "10"] {
+        fs::create_dir_all(root.path().join(folder)).unwrap();
+    }
+    for image in ["1/a.png", "2/sub/a.png", "10/a.png"] {
+        fs::write(root.path().join(image), png()).unwrap();
+    }
+    fs::write(root.path().join("3/notes.txt"), "").unwrap();
+    write_archive(&root.path().join("5.cbz"), 1);
+    let (viewer, cx) = open(&root.path().join("2"), cx);
+    let notice =
+        |cx: &mut VisualTestContext| viewer.read_with(cx, |viewer, _| viewer.notice.clone());
 
-    cx.dispatch_action(NextArchive);
-    cx.run_until_parked();
+    cx.dispatch_action(NextBook);
+    assert_eq!(source(&viewer, cx).as_deref(), Some("10"));
+    cx.dispatch_action(NextBook);
+    assert_eq!(source(&viewer, cx).as_deref(), Some("10"));
+    assert_eq!(notice(cx), Some("no next folder".into()));
 
-    assert_eq!(source(&viewer, cx).as_deref(), Some("book"));
+    cx.dispatch_action(PrevBook);
+    assert_eq!(source(&viewer, cx).as_deref(), Some("2"));
+    cx.dispatch_action(PrevBook);
+    cx.dispatch_action(PrevBook);
+    assert_eq!(source(&viewer, cx).as_deref(), Some("1"));
+    assert_eq!(notice(cx), Some("no previous folder".into()));
+}
+
+#[gpui::test]
+fn corrupt_archives_are_skipped_by_book_keys_and_after_trash(cx: &mut TestAppContext) {
+    let root = tempfile::tempdir().unwrap();
+    write_archive(&root.path().join("1.cbz"), 1);
+    fs::write(root.path().join("2.cbz"), "not a zip").unwrap();
+    write_archive(&root.path().join("3.cbz"), 1);
+    let (viewer, cx) = open(&root.path().join("1.cbz"), cx);
+
+    cx.dispatch_action(NextBook);
+    assert_eq!(source(&viewer, cx).as_deref(), Some("3.cbz"));
+    cx.dispatch_action(PrevBook);
+    assert_eq!(source(&viewer, cx).as_deref(), Some("1.cbz"));
+
+    trash(&viewer, 0, cx);
+    assert_eq!(source(&viewer, cx).as_deref(), Some("3.cbz"));
 }
 
 #[gpui::test]

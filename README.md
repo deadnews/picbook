@@ -53,7 +53,7 @@ picbook             # empty window: recent folders and archives; drop a path or 
 | `o`                         | open a file                         |
 | `1`–`9`                     | open a recent folder or archive     |
 | `Ctrl` + `Delete`           | move the page to the trash          |
-| `Ctrl` + `Right` `Left`     | next / previous archive             |
+| `Ctrl` + `Right` `Left`     | next / previous folder or archive   |
 | `x` then a letter           | run the key handler                 |
 | `Esc`                       | back to the empty window, then quit |
 | `q`                         | quit                                |

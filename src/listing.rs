@@ -1,4 +1,4 @@
-//! Folder listings in natural order, dotfiles skipped: images below, archives beside.
+//! Folder listings in natural order, dotfiles skipped: images below, books beside.
 
 use std::cmp::Ordering;
 use std::fs;
@@ -73,8 +73,17 @@ fn walk_into(dir: &Path, ancestors: &mut Vec<PathBuf>, images: &mut Vec<PathBuf>
     ancestors.pop();
 }
 
-/// Archives in `dir`, not below it, in natural order; dotfiles skipped.
+/// Archives in `dir`, in natural order.
 pub fn archives(dir: &Path) -> Vec<PathBuf> {
+    entries(dir, |path| is_archive(path) && path.is_file())
+}
+
+/// Folders in `dir`, in natural order.
+pub fn folders(dir: &Path) -> Vec<PathBuf> {
+    entries(dir, Path::is_dir)
+}
+
+fn entries(dir: &Path, keep: impl Fn(&Path) -> bool) -> Vec<PathBuf> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) => {
@@ -82,12 +91,12 @@ pub fn archives(dir: &Path) -> Vec<PathBuf> {
             return Vec::new();
         }
     };
-    let mut archives: Vec<PathBuf> = entries
+    let mut paths: Vec<PathBuf> = entries
         .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|path| !file_name(path).starts_with('.') && is_archive(path) && path.is_file())
+        .filter(|path| !file_name(path).starts_with('.') && keep(path))
         .collect();
-    archives.sort_by(|a, b| natural_cmp(&file_name(a), &file_name(b)));
-    archives
+    paths.sort_by(|a, b| natural_cmp(&file_name(a), &file_name(b)));
+    paths
 }
 
 pub fn file_name(path: &Path) -> String {

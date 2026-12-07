@@ -40,8 +40,8 @@ actions!(
         Rotate,
         Open,
         Trash,
-        NextArchive,
-        PrevArchive,
+        NextBook,
+        PrevBook,
         HandlerPrefix,
         Back,
         Quit
@@ -98,8 +98,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-r", Rotate, None),
         KeyBinding::new("o", Open, None),
         KeyBinding::new("ctrl-delete", Trash, None),
-        KeyBinding::new("ctrl-right", NextArchive, None),
-        KeyBinding::new("ctrl-left", PrevArchive, None),
+        KeyBinding::new("ctrl-right", NextBook, None),
+        KeyBinding::new("ctrl-left", PrevBook, None),
         // Bound alone so that a stray x expires after a second instead of waiting for a letter.
         KeyBinding::new("x", HandlerPrefix, None),
         // Esc after x drops the x, not the book.
@@ -586,8 +586,8 @@ impl Render for Viewer {
             .on_action(cx.listener(Self::rotate))
             .on_action(cx.listener(|_, _: &Open, window, cx| Self::prompt_open(window, cx)))
             .on_action(cx.listener(Self::trash))
-            .on_action(cx.listener(Self::next_archive))
-            .on_action(cx.listener(Self::prev_archive))
+            .on_action(cx.listener(Self::next_book))
+            .on_action(cx.listener(Self::prev_book))
             .on_action(cx.listener(Self::run_handler))
             .on_action(cx.listener(Self::open_recent))
             .on_action(|_: &ToggleFullscreen, window, _| window.toggle_fullscreen())
