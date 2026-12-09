@@ -15,8 +15,8 @@ use std::time::Duration;
 use gpui::{
     Action, AnyElement, App, Context, Div, ExternalPaths, FocusHandle, KeyBinding,
     ListAlignment, ListOffset, ListScrollEvent, ListState, MouseButton, MouseMoveEvent,
-    MouseUpEvent, PathPromptOptions, Pixels, Point, SharedString, Size, Task, Window,
-    WindowBounds, actions, div, img, list, prelude::*, px, rgb, rgba,
+    MouseUpEvent, NavigationDirection, PathPromptOptions, Pixels, Point, SharedString, Size,
+    Task, Window, WindowBounds, actions, div, img, list, prelude::*, px, rgb, rgba,
 };
 use tracing::warn;
 
@@ -600,6 +600,14 @@ impl Render for Viewer {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::start_pan))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|this, _, window, cx| this.step(-1, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|this, _, window, cx| this.step(1, window, cx)),
+            )
             .when(self.mode == Mode::Single, |this| {
                 this.on_scroll(cx.listener(Self::on_wheel))
             })

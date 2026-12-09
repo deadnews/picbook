@@ -41,6 +41,7 @@ picbook             # empty window: recent folders and archives; drop a path or 
 | key                         | action                              |
 | :-------------------------- | :---------------------------------- |
 | wheel                       | next / previous page                |
+| mouse forward / back        | next / previous page                |
 | `Ctrl` + wheel              | zoom at the cursor                  |
 | drag                        | pan a zoomed page                   |
 | `=`                         | toggle fit / 1:1 pixels             |

@@ -149,6 +149,26 @@ fn steps_stop_at_first_and_last_page(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn mouse_side_buttons_turn_pages_in_both_modes(cx: &mut TestAppContext) {
+    let root = folder(3);
+    let (viewer, cx) = open(root.path(), cx);
+    let press = |direction, cx: &mut VisualTestContext| {
+        let button = MouseButton::Navigate(direction);
+        let position = point(px(50.), px(30.));
+        cx.simulate_mouse_down(position, button, Modifiers::none());
+        cx.simulate_mouse_up(position, button, Modifiers::none());
+        viewer.read_with(cx, |viewer, _| viewer.index)
+    };
+
+    assert_eq!(press(NavigationDirection::Forward, cx), 1);
+    assert_eq!(press(NavigationDirection::Forward, cx), 2);
+    assert_eq!(press(NavigationDirection::Back, cx), 1);
+    cx.dispatch_action(ToggleMode);
+    assert_eq!(press(NavigationDirection::Forward, cx), 2);
+    assert_eq!(press(NavigationDirection::Back, cx), 1);
+}
+
+#[gpui::test]
 fn jump_keeps_shown_page_until_target_decodes(cx: &mut TestAppContext) {
     let root = folder(10);
     let (viewer, cx) = open(root.path(), cx);
