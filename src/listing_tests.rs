@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::MAIN_SEPARATOR;
 
 use tempfile::TempDir;
 
@@ -26,7 +27,7 @@ fn walked(root: &TempDir) -> Vec<String> {
             p.strip_prefix(root.path())
                 .unwrap()
                 .to_string_lossy()
-                .into_owned()
+                .replace(MAIN_SEPARATOR, "/")
         })
         .collect()
 }
