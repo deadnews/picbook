@@ -81,7 +81,15 @@ fn run_to_files(
 ) -> io::Result<Output> {
     let mut stdout = tempfile::tempfile()?;
     let mut stderr = tempfile::tempfile()?;
-    let status = Command::new(path)
+    let mut command = Command::new(path);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // Without a console to inherit, the script would open a window of its own.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let status = command
         .arg(letter.to_string())
         .envs(env)
         .stdin(Stdio::null())
