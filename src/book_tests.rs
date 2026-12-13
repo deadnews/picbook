@@ -1,5 +1,6 @@
 use std::fs;
 use std::io::{Cursor, Write};
+use std::path::MAIN_SEPARATOR;
 
 use image::{ImageFormat, Rgb, RgbImage};
 use zip::ZipWriter;
@@ -8,7 +9,9 @@ use zip::write::SimpleFileOptions;
 use super::*;
 
 fn page_names(book: &Book) -> Vec<String> {
-    (0..book.pages.len()).map(|i| book.page_name(i)).collect()
+    (0..book.pages.len())
+        .map(|i| book.page_name(i).replace(MAIN_SEPARATOR, "/"))
+        .collect()
 }
 
 fn encode(width: u32, height: u32, format: ImageFormat) -> Vec<u8> {
