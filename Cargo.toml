@@ -13,7 +13,7 @@ clap = { version = "4.6", features = ["derive"] }
 
 # UI
 gpui          = { version = "0.3" }
-gpui_platform = { version = "0.3", features = ["wayland"] }
+gpui_platform = { version = "0.3", features = ["wayland", "font-kit"] }
 
 # Image decoding & containers
 fast_image_resize        = { version = "6.2", features = ["rayon"] }
