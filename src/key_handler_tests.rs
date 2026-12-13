@@ -25,7 +25,10 @@ fn archive_pages_name_the_archive_and_the_stored_entry() {
 
     let env = env_map(&book, 0, 1);
 
-    assert_eq!(env["PICBOOK_ARCHIVE"], path.as_os_str());
+    assert_eq!(
+        env["PICBOOK_ARCHIVE"],
+        dunce::canonicalize(&path).unwrap().as_os_str()
+    );
     assert_eq!(env["PICBOOK_ARCHIVE_NAME"], "book");
     assert_eq!(env["PICBOOK_ARCHIVE_ENTRY"], "./p/1.png");
     assert_eq!(env["PICBOOK_PAGE_NAME"], "1.png");

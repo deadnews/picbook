@@ -4100,6 +4100,7 @@ dependencies = [
  "anyhow",
  "clap",
  "dirs 7.0.0",
+ "dunce",
  "embed-resource",
  "fast_image_resize",
  "gpui",

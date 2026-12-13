@@ -26,6 +26,7 @@ zip                      = { version = "9.9", default-features = false, features
 
 # Listing & state
 dirs     = { version = "7.0" }
+dunce    = { version = "1.0" }
 tempfile = { version = "3.27" }
 trash    = { version = "5.4" }
 
