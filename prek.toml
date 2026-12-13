@@ -57,10 +57,3 @@ rev = "ade0f95ddcf661c697d4670d2cfcbe95d0048a0a" # frozen: v0.9.3
 hooks = [
   { id = "taplo-format" },
 ]
-
-[[repos]]
-repo = "https://github.com/aleksac/hadolint-py"
-rev = "6e7504451511eaeb62a3e7f14d63b0296cbf86eb" # frozen: v2.15.1
-hooks = [
-  { id = "hadolint" },
-]
