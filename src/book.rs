@@ -81,9 +81,8 @@ pub struct Opened {
 impl Book {
     /// Opens a folder, an archive, or an image with the rest of its folder.
     pub fn open(path: &Path) -> Result<Opened> {
-        let path = path
-            .canonicalize()
-            .with_context(|| format!("open {}", path.display()))?;
+        let path =
+            dunce::canonicalize(path).with_context(|| format!("open {}", path.display()))?;
         if path.is_dir() {
             return Ok(Opened {
                 book: Self::folder(path)?,

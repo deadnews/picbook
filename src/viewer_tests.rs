@@ -683,8 +683,8 @@ fn book_keys_step_through_archives_and_stop_at_the_ends(cx: &mut TestAppContext)
     cx.dispatch_action(NextBook);
     cx.run_until_parked();
     assert_eq!(source(&viewer, cx).as_deref(), Some("10.cbz"));
-    let saved =
-        state::load::<Position>(&positions, &root.path().join("2.cbz").to_string_lossy());
+    let book = dunce::canonicalize(root.path().join("2.cbz")).unwrap();
+    let saved = state::load::<Position>(&positions, &book.to_string_lossy());
     assert_eq!(saved.map(|p| p.page), Some(2));
 
     cx.dispatch_action(NextBook);
@@ -917,7 +917,7 @@ fn escape_leaves_the_book_for_the_recent_list(cx: &mut TestAppContext) {
     assert!(viewer.read_with(cx, |viewer, _| viewer.book.is_some()));
 
     cx.simulate_keystrokes("escape");
-    let book = root.path().canonicalize().unwrap();
+    let book = dunce::canonicalize(root.path()).unwrap();
     viewer.read_with(cx, |viewer, _| {
         assert!(viewer.book.is_none());
         assert_eq!(viewer.recent.first(), Some(&book));
