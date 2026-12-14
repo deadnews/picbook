@@ -96,6 +96,21 @@ impl Viewer {
         cx.notify();
     }
 
+    /// Scrolls a screen down, or up for a negative `direction`, stopping at the ends.
+    pub(super) fn scroll_screen(
+        &mut self,
+        direction: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let height = self.strip.viewport_bounds().size.height.as_f32();
+        let top = -self.strip.scroll_px_offset_for_scrollbar().y.as_f32();
+        let target = top + direction * height;
+        self.strip
+            .set_offset_from_scrollbar(point(px(0.), px(-target)));
+        self.load_strip(window, cx);
+    }
+
     /// Decodes the pages around the topmost visible page of the strip.
     pub(super) fn load_strip(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let top = self.strip.logical_scroll_top().item_ix;
