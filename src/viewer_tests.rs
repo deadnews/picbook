@@ -792,6 +792,39 @@ fn assert_spot(viewer: &Entity<Viewer>, expected: (usize, f32), cx: &mut VisualT
     );
 }
 
+#[gpui::test]
+fn screen_keys_turn_pages_in_single_mode_and_scroll_through_tall_strip_pages(
+    cx: &mut TestAppContext,
+) {
+    let root = tempfile::tempdir().unwrap();
+    for page in 0..2 {
+        let image = RgbaImage::from_pixel(100, 400, Rgba([10, 20, 30, 255]));
+        image.save(root.path().join(format!("{page}.png"))).unwrap();
+    }
+    let (viewer, cx) = open(root.path(), cx);
+    let index = |cx: &mut VisualTestContext| viewer.read_with(cx, |viewer, _| viewer.index);
+    cx.dispatch_action(NextScreen);
+    assert_eq!(index(cx), 1);
+    cx.dispatch_action(PrevScreen);
+    assert_eq!(index(cx), 0);
+
+    cx.dispatch_action(ToggleMode);
+    cx.simulate_resize(size(px(100.), px(100.)));
+    cx.run_until_parked();
+    let page_height = 400. + STRIP_GAP;
+
+    cx.dispatch_action(NextScreen);
+    assert_spot(&viewer, (0, 100. / page_height), cx);
+    cx.dispatch_action(PrevScreen);
+    cx.dispatch_action(PrevScreen);
+    assert_spot(&viewer, (0, 0.), cx);
+    for _ in 0..10 {
+        cx.dispatch_action(NextScreen);
+    }
+    assert_spot(&viewer, (1, 0.75), cx);
+    assert_eq!(index(cx), 1);
+}
+
 /// Shows the 100 x 100 pages 100 pixels wide, scrolled halfway into page 2.
 fn scroll_halfway_into_page_2(viewer: &Entity<Viewer>, cx: &mut VisualTestContext) {
     cx.simulate_resize(size(px(100.), px(50.)));

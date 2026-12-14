@@ -32,6 +32,8 @@ actions!(
     [
         NextPage,
         PrevPage,
+        NextScreen,
+        PrevScreen,
         FirstPage,
         LastPage,
         ToggleMode,
@@ -88,11 +90,11 @@ const RECENT_BOOKS: usize = 10;
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("right", NextPage, None),
-        KeyBinding::new("space", NextPage, None),
-        KeyBinding::new("pagedown", NextPage, None),
+        KeyBinding::new("space", NextScreen, None),
+        KeyBinding::new("pagedown", NextScreen, None),
         KeyBinding::new("left", PrevPage, None),
-        KeyBinding::new("backspace", PrevPage, None),
-        KeyBinding::new("pageup", PrevPage, None),
+        KeyBinding::new("backspace", PrevScreen, None),
+        KeyBinding::new("pageup", PrevScreen, None),
         KeyBinding::new("home", FirstPage, None),
         KeyBinding::new("end", LastPage, None),
         KeyBinding::new("m", ToggleMode, None),
@@ -390,6 +392,20 @@ impl Viewer {
         self.step(-1, window, cx);
     }
 
+    fn next_screen(&mut self, _: &NextScreen, window: &mut Window, cx: &mut Context<Self>) {
+        match self.mode {
+            Mode::Single => self.step(1, window, cx),
+            Mode::Strip => self.scroll_screen(1., window, cx),
+        }
+    }
+
+    fn prev_screen(&mut self, _: &PrevScreen, window: &mut Window, cx: &mut Context<Self>) {
+        match self.mode {
+            Mode::Single => self.step(-1, window, cx),
+            Mode::Strip => self.scroll_screen(-1., window, cx),
+        }
+    }
+
     fn first_page(&mut self, _: &FirstPage, window: &mut Window, cx: &mut Context<Self>) {
         if self.book.is_some() {
             self.go_to(0, window, cx);
@@ -663,6 +679,8 @@ impl Render for Viewer {
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::next_page))
             .on_action(cx.listener(Self::prev_page))
+            .on_action(cx.listener(Self::next_screen))
+            .on_action(cx.listener(Self::prev_screen))
             .on_action(cx.listener(Self::first_page))
             .on_action(cx.listener(Self::last_page))
             .on_action(cx.listener(Self::toggle_mode))
