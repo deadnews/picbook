@@ -16,11 +16,13 @@ pub trait Record: Sized {
 }
 
 /// Last viewed page, keyed by book path.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Position {
     pub page: usize,
     /// How far into the page the strip is scrolled, as a share of its height.
     pub share: f32,
+    /// Pages in the book when saved, if the line records them.
+    pub pages: Option<usize>,
 }
 
 /// Window size, keyed by the kind of book.
@@ -34,15 +36,18 @@ pub struct WindowSize {
 
 impl Record for Position {
     fn encode(&self) -> String {
-        format!("{} {}", self.page, self.share)
+        match self.pages {
+            Some(pages) => format!("{} {} {pages}", self.page, self.share),
+            None => format!("{} {}", self.page, self.share),
+        }
     }
 
     fn decode(value: &str) -> Option<Self> {
-        let (page, share) = value.split_once(' ')?;
-        Some(Self {
-            page: page.parse().ok()?,
-            share: share.parse().ok()?,
-        })
+        let mut fields = value.split(' ');
+        let page = fields.next()?.parse().ok()?;
+        let share = fields.next()?.parse().ok()?;
+        let pages = fields.next().map(str::parse).transpose().ok()?;
+        Some(Self { page, share, pages })
     }
 }
 
@@ -130,15 +135,24 @@ pub fn load<R: Record>(file: &Path, key: &str) -> Option<R> {
         .and_then(|(value, _)| R::decode(value))
 }
 
-/// Keys of `file`, most recently saved first.
-pub fn keys(file: &Path) -> Vec<String> {
+/// A saved line, with `None` for a value that doesn't decode as `R`.
+pub struct Entry<R> {
+    pub key: String,
+    pub record: Option<R>,
+}
+
+/// Entries of `file`, most recently saved first.
+pub fn entries<R: Record>(file: &Path) -> Vec<Entry<R>> {
     let Ok(text) = fs::read_to_string(file) else {
         return Vec::new();
     };
     text.lines()
         .rev()
         .filter_map(split)
-        .map(|(_, key)| key.to_owned())
+        .map(|(value, key)| Entry {
+            key: key.to_owned(),
+            record: R::decode(value),
+        })
         .collect()
 }
 
