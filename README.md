@@ -12,18 +12,25 @@
 
 ## Installation
 
+AUR
+
 ```sh
-# AUR
 yay -S picbook-bin
+```
+
+Cargo
+
+```sh
+cargo binstall picbook
 ```
 
 ## Usage
 
 ```sh
-picbook image.png   # the image's folder, recursively, starting at the image
-picbook folder/     # all images below the folder, recursively
-picbook book.cbz    # pages of the archive
-picbook             # empty window: recent folders and archives; drop a path or press o
+picbook image.png   # its folder and subfolders, from this image
+picbook folder/     # the folder and subfolders
+picbook book.cbz    # the archive
+picbook             # the empty window, with the recent list
 ```
 
 - Formats: PNG, JPEG, WebP, JPEG XL, BMP, TIFF; archives: `.cbz`, `.zip`.
@@ -37,31 +44,48 @@ picbook             # empty window: recent folders and archives; drop a path or 
 
 ## Controls
 
-| key                         | action                              |
-| :-------------------------- | :---------------------------------- |
-| wheel                       | next / previous page                |
-| mouse forward / back        | next / previous page                |
-| `Ctrl` + wheel              | zoom at the cursor                  |
-| drag                        | pan a zoomed page                   |
-| `=`                         | toggle fit / 1:1 pixels             |
-| `Right` `Space` `PageDown`  | next page                           |
-| `Left` `Backspace` `PageUp` | previous page                       |
-| `Home` `End`                | first / last page                   |
-| `m`                         | toggle single / strip mode          |
-| `g`                         | toggle gaps between pages           |
-| `f`                         | toggle fullscreen                   |
-| `Ctrl` + `r`                | rotate clockwise                    |
-| `o`                         | open a file                         |
-| `1`–`9` `0`                 | open a recent folder or archive     |
-| `Ctrl` + `Delete`           | move the page to the trash          |
-| `Ctrl` + `Right` `Left`     | next / previous folder or archive   |
-| `x` then a letter           | run the key handler                 |
-| `Esc`                       | back to the empty window, then quit |
-| `q`                         | quit                                |
+| key                           | action                            |
+| :---------------------------- | :-------------------------------- |
+| mouse forward / back          | next / previous page              |
+| `Right`, `Space`, `PageDown`  | next page                         |
+| `Left`, `Backspace`, `PageUp` | previous page                     |
+| `Home` / `End`                | first / last page                 |
+| `m`                           | toggle single / strip mode        |
+| `f`                           | toggle fullscreen                 |
+| `o`                           | open a file                       |
+| `Ctrl` + `Delete`             | move the page to the trash        |
+| `Ctrl` + `Right` / `Left`     | next / previous folder or archive |
+| `x` then a letter             | run the key handler               |
+| `Esc`                         | back to the empty window          |
+| `q`                           | quit                              |
 
-- Zoom, 1:1, and rotation work in single mode only.
-- 1:1 is one image pixel per physical screen pixel, whatever the display scale.
 - Trashing an archive page trashes the whole archive and opens the next one in its folder.
+
+### Single mode
+
+| key            | action                  |
+| :------------- | :---------------------- |
+| wheel          | next / previous page    |
+| `Ctrl` + wheel | zoom at the cursor      |
+| drag           | move a zoomed-in page   |
+| `=`            | toggle fit / 1:1 pixels |
+| `Ctrl` + `r`   | rotate clockwise        |
+
+- 1:1 is one image pixel per physical screen pixel, whatever the display scale.
+
+### Strip mode
+
+| key   | action                    |
+| :---- | :------------------------ |
+| wheel | scroll                    |
+| `g`   | toggle gaps between pages |
+
+### Empty window
+
+| key                 | action                          |
+| :------------------ | :------------------------------ |
+| `1`–`9`, `0`, click | open a recent folder or archive |
+| `Esc`               | quit                            |
 
 ## Key handler
 

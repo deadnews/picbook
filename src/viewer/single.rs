@@ -105,7 +105,7 @@ impl Viewer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.mode != Mode::Single {
+        if !self.in_mode(Mode::Single, cx) {
             return;
         }
         let Some(dims) = self.shown.as_ref().map(|d| d.dims) else {
@@ -147,7 +147,7 @@ impl Viewer {
     }
 
     pub(super) fn rotate(&mut self, _: &Rotate, window: &mut Window, cx: &mut Context<Self>) {
-        if self.mode != Mode::Single || self.book.is_none() {
+        if !self.in_mode(Mode::Single, cx) {
             return;
         }
         self.turns = (self.turns + 1) % 4;

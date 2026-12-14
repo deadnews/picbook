@@ -1000,13 +1000,43 @@ fn one_to_one_pressed_while_the_page_loads_gets_a_full_resolution_decode(
 }
 
 #[gpui::test]
-fn one_to_one_does_nothing_in_strip_mode(cx: &mut TestAppContext) {
-    let (_root, path) = archive(2);
-    let (viewer, cx) = open(&path, cx);
+fn keys_of_the_other_mode_say_so_and_change_nothing(cx: &mut TestAppContext) {
+    let root = folder(2);
+    let (viewer, cx) = open(root.path(), cx);
+    let gap = |cx: &mut VisualTestContext| viewer.read_with(cx, |viewer, _| viewer.gap);
+    let turns = |cx: &mut VisualTestContext| viewer.read_with(cx, |viewer, _| viewer.turns);
+    let clear_notice =
+        |cx: &mut VisualTestContext| viewer.update(cx, |viewer, _| viewer.notice = None);
 
+    cx.dispatch_action(ToggleGap);
+    assert_eq!(notice_of(&viewer, cx), Some("strip mode only".into()));
+    assert!(gap(cx));
+
+    cx.dispatch_action(ToggleMode);
+    cx.run_until_parked();
+    clear_notice(cx);
+    cx.dispatch_action(Rotate);
+    assert_eq!(notice_of(&viewer, cx), Some("single mode only".into()));
+    assert_eq!(turns(cx), 0);
+
+    clear_notice(cx);
+    cx.dispatch_action(ActualSize);
+    assert_eq!(notice_of(&viewer, cx), Some("single mode only".into()));
+    assert_eq!(zoom(&viewer, cx), None);
+}
+
+#[gpui::test]
+fn keys_of_one_mode_do_nothing_in_the_empty_window(cx: &mut TestAppContext) {
+    let (viewer, cx) = cx.add_window_view(|window, cx| Viewer::new(None, None, window, cx));
+
+    cx.dispatch_action(ToggleGap);
+    cx.dispatch_action(Rotate);
     cx.dispatch_action(ActualSize);
 
-    assert_eq!(zoom(&viewer, cx), None);
+    let (notice, gap, turns) = viewer.read_with(cx, |viewer, _| {
+        (viewer.notice.clone(), viewer.gap, viewer.turns)
+    });
+    assert_eq!((notice, gap, turns), (None, true, 0));
 }
 
 #[gpui::test]
