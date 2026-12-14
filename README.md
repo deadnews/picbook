@@ -34,7 +34,6 @@ picbook             # empty window: recent folders and archives; drop a path or 
 - Remembered between runs:
   - the last page in each folder and archive
   - window size and mode, separately for folders and archives
-  - recently opened folders and archives, listed in the empty window
 
 ## Controls
 
@@ -53,7 +52,7 @@ picbook             # empty window: recent folders and archives; drop a path or 
 | `f`                         | toggle fullscreen                   |
 | `Ctrl` + `r`                | rotate clockwise                    |
 | `o`                         | open a file                         |
-| `1`–`9`                     | open a recent folder or archive     |
+| `1`–`9` `0`                 | open a recent folder or archive     |
 | `Ctrl` + `Delete`           | move the page to the trash          |
 | `Ctrl` + `Right` `Left`     | next / previous folder or archive   |
 | `x` then a letter           | run the key handler                 |

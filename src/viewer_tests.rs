@@ -434,6 +434,51 @@ fn notice_expires_after_the_latest_one_is_shown(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn empty_window_lists_the_newest_books_that_exist_and_0_opens_the_tenth(
+    cx: &mut TestAppContext,
+) {
+    let root = tempfile::tempdir().unwrap();
+    let files = state_files(root.path());
+    for book in 0..RECENT_BOOKS + 2 {
+        let path = root.path().join(format!("{book}.cbz"));
+        write_archive(&path, 1);
+        state::save(
+            &files.positions,
+            &path.to_string_lossy(),
+            &Position::default(),
+        )
+        .unwrap();
+    }
+    let gone = root.path().join("gone.cbz");
+    state::save(
+        &files.positions,
+        &gone.to_string_lossy(),
+        &Position::default(),
+    )
+    .unwrap();
+
+    let files = Some(files);
+    cx.update(bind_keys);
+    let (viewer, cx) = cx.add_window_view(|window, cx| Viewer::new(None, files, window, cx));
+
+    let listed = viewer.read_with(cx, |viewer, _| {
+        let names = viewer
+            .recent
+            .iter()
+            .map(|book| listing::file_name(Path::new(&book.key)));
+        names.collect::<Vec<_>>()
+    });
+    let newest: Vec<String> = (2..RECENT_BOOKS + 2)
+        .rev()
+        .map(|book| format!("{book}.cbz"))
+        .collect();
+    assert_eq!(listed, newest);
+
+    cx.simulate_keystrokes("0");
+    assert_eq!(source(&viewer, cx).as_deref(), Some("2.cbz"));
+}
+
+#[gpui::test]
 fn empty_window_opens_recent_books_by_number(cx: &mut TestAppContext) {
     let Shelf {
         root,
@@ -441,7 +486,7 @@ fn empty_window_opens_recent_books_by_number(cx: &mut TestAppContext) {
         archive,
     } = shelf();
     let files = state_files(root.path());
-    let position = Position { page: 0, share: 0. };
+    let position = Position::default();
     for book in [&images, &root.path().join("gone.cbz"), &archive] {
         state::save(&files.positions, &book.to_string_lossy(), &position).unwrap();
     }
@@ -449,7 +494,11 @@ fn empty_window_opens_recent_books_by_number(cx: &mut TestAppContext) {
     cx.update(bind_keys);
     let (viewer, cx) = cx.add_window_view(|window, cx| Viewer::new(None, files, window, cx));
     assert_eq!(
-        viewer.read_with(cx, |viewer, _| viewer.recent.clone()),
+        viewer.read_with(cx, |viewer, _| viewer
+            .recent
+            .iter()
+            .map(|book| PathBuf::from(&book.key))
+            .collect::<Vec<_>>()),
         [archive, images]
     );
 
@@ -688,6 +737,42 @@ fn strip_shows_why_a_page_of_unknown_size_failed() {
         _ => panic!("the page decoded"),
     });
     assert!(laid_out.0.lock().unwrap().contains(&error), "{error}");
+}
+
+#[test]
+fn recent_books_follow_a_heading_and_show_their_saved_pages() {
+    let laid_out = Arc::new(LaidOut::default());
+    let mut cx =
+        TestAppContext::build_with_text_system(TestDispatcher::new(0), None, laid_out.clone());
+    let Shelf {
+        root,
+        images,
+        archive,
+    } = shelf();
+    let files = state_files(root.path());
+    let counted = Position {
+        page: 96,
+        share: 0.,
+        pages: Some(245),
+    };
+    state::save(&files.positions, &archive.to_string_lossy(), &counted).unwrap();
+    let uncounted = Position::default();
+    state::save(&files.positions, &images.to_string_lossy(), &uncounted).unwrap();
+
+    let files = Some(files);
+    cx.add_window_view(|window, cx| Viewer::new(None, files, window, cx));
+    cx.run_until_parked();
+
+    let laid_out = laid_out.0.lock().unwrap();
+    let places: Vec<&String> = laid_out
+        .iter()
+        .filter(|line| line.starts_with('['))
+        .collect();
+    assert_eq!(places, ["[97/245]"]);
+    assert!(
+        laid_out.iter().any(|line| line == RECENT_HEADING),
+        "{laid_out:?}"
+    );
 }
 
 /// Topmost visible page and the share of it scrolled past.
@@ -1008,7 +1093,10 @@ fn escape_leaves_the_book_for_the_recent_list(cx: &mut TestAppContext) {
     let book = dunce::canonicalize(root.path()).unwrap();
     viewer.read_with(cx, |viewer, _| {
         assert!(viewer.book.is_none());
-        assert_eq!(viewer.recent.first(), Some(&book));
+        assert_eq!(
+            viewer.recent.first().map(|entry| PathBuf::from(&entry.key)),
+            Some(book.clone())
+        );
     });
     let saved = state::load::<Position>(&positions, &book.to_string_lossy());
     assert_eq!(saved.map(|position| position.page), Some(2));

@@ -1,7 +1,11 @@
 use super::*;
 
 fn position(page: usize, share: f32) -> Position {
-    Position { page, share }
+    Position {
+        page,
+        share,
+        pages: None,
+    }
 }
 
 #[test]
@@ -20,15 +24,42 @@ fn save_then_load() {
 }
 
 #[test]
-fn keys_come_most_recently_saved_first() {
+fn position_round_trips_with_and_without_a_page_count() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("positions.tsv");
-    assert_eq!(keys(&file), [] as [std::string::String; 0]);
+    let counted = Position {
+        pages: Some(245),
+        ..position(96, 0.25)
+    };
+    fs::write(&file, "3 0.5\t/old\n").unwrap();
+    save(&file, "/new", &counted).unwrap();
 
+    assert_eq!(load(&file, "/old"), Some(position(3, 0.5)));
+    assert_eq!(load(&file, "/new"), Some(counted));
+}
+
+#[test]
+fn entries_come_most_recently_saved_first_undecoded_ones_included() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("positions.tsv");
+    assert!(entries::<Position>(&file).is_empty());
+
+    fs::write(&file, "unreadable\t/old\n").unwrap();
     for key in ["/a", "/b", "/a"] {
         save(&file, key, &position(0, 0.)).unwrap();
     }
-    assert_eq!(keys(&file), ["/a", "/b"]);
+    let entries: Vec<(String, Option<Position>)> = entries(&file)
+        .into_iter()
+        .map(|entry| (entry.key, entry.record))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("/a".into(), Some(position(0, 0.))),
+            ("/b".into(), Some(position(0, 0.))),
+            ("/old".into(), None),
+        ]
+    );
 }
 
 #[test]

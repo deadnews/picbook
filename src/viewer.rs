@@ -25,7 +25,7 @@ use crate::book::{Book, Opened, Page};
 use crate::decode::{Decoded, Dims};
 use crate::key_handler;
 use crate::layout::Zoom;
-use crate::state::{self, Files, Position, WindowSize};
+use crate::state::{self, Entry, Files, Position, WindowSize};
 
 actions!(
     picbook,
@@ -65,6 +65,7 @@ struct OpenRecent {
 
 const BACKGROUND: u32 = 0x1a_1a1a;
 const NOTICE_TEXT: u32 = 0x88_8888;
+const HOVERED_TEXT: u32 = 0xcc_cccc;
 const TOAST_BACKGROUND: u32 = 0x00_00_00_bb;
 const NOTICE_DURATION: Duration = Duration::from_secs(3);
 // Pages kept decoded behind and ahead of the current one, as reading goes forward.
@@ -80,8 +81,9 @@ const FALLBACK_SCREEN: Dims = Dims {
     height: 2160,
 };
 const HINT: &str = "Drop an image, folder, or .cbz here, or press o to open a file";
+const RECENT_HEADING: &str = "Press a number or click to reopen:";
 /// Books listed in the empty window, one per digit key.
-const RECENT_BOOKS: usize = 9;
+const RECENT_BOOKS: usize = 10;
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -117,10 +119,10 @@ pub fn bind_keys(cx: &mut App) {
         })
         .collect();
     cx.bind_keys(handler_keys);
-    let recent_keys: Vec<KeyBinding> = (1..=RECENT_BOOKS)
-        .map(|n| {
-            let action = Box::new(OpenRecent { index: n - 1 });
-            KeyBinding::load(&n.to_string(), action, None, false, None, cx)
+    let recent_keys: Vec<KeyBinding> = (0..RECENT_BOOKS)
+        .map(|index| {
+            let action = Box::new(OpenRecent { index });
+            KeyBinding::load(&recent_key(index), action, None, false, None, cx)
                 .expect("a digit makes a keystroke")
         })
         .collect();
@@ -177,7 +179,7 @@ pub struct Viewer {
     wheel: Wheel,
     title: String,
     /// Books listed in the empty window, most recent first.
-    recent: Vec<PathBuf>,
+    recent: Vec<Entry<Position>>,
     notice: Option<SharedString>,
     /// Clears `notice` when done; an empty window keeps it, as its only content.
     notice_expiry: Option<Task<()>>,
@@ -291,7 +293,10 @@ impl Viewer {
         let Opened { book, start } = opened;
         let count = book.pages.len();
         let position = match start {
-            Some(page) => Position { page, share: 0. },
+            Some(page) => Position {
+                page,
+                ..Position::default()
+            },
             None => self
                 .state
                 .as_ref()
@@ -299,7 +304,7 @@ impl Viewer {
                     state::load::<Position>(&files.positions, &book.source.to_string_lossy())
                 })
                 .filter(|p| p.page < count)
-                .unwrap_or(Position { page: 0, share: 0. }),
+                .unwrap_or_default(),
         };
 
         let strip = self
@@ -332,6 +337,7 @@ impl Viewer {
         let position = Position {
             page: self.index,
             share,
+            pages: Some(book.pages.len()),
         };
         let window_key = state::window_key(book.is_archive);
         let strip_key = state::strip_key(book.is_archive);
@@ -432,21 +438,23 @@ impl Viewer {
         cx: &mut Context<Self>,
     ) {
         if self.book.is_none()
-            && let Some(path) = self.recent.get(action.index).cloned()
+            && let Some(path) = self
+                .recent
+                .get(action.index)
+                .map(|book| PathBuf::from(&book.key))
         {
             self.open_path(&path, window, cx);
         }
     }
 
     /// Saved books that still exist.
-    fn recent_books(&self) -> Vec<PathBuf> {
+    fn recent_books(&self) -> Vec<Entry<Position>> {
         let Some(files) = &self.state else {
             return Vec::new();
         };
-        state::keys(&files.positions)
+        state::entries(&files.positions)
             .into_iter()
-            .map(PathBuf::from)
-            .filter(|path| path.exists())
+            .filter(|book| Path::new(&book.key).exists())
             .take(RECENT_BOOKS)
             .collect()
     }
@@ -532,7 +540,7 @@ impl Viewer {
                     decoded,
                 )
             }
-            None => env!("CARGO_PKG_NAME").to_owned(),
+            None => concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION")).to_owned(),
         };
         if title != self.title {
             window.set_window_title(&title);
@@ -541,23 +549,81 @@ impl Viewer {
     }
 
     /// The hint or notice, above the recent books.
-    fn render_empty(&self, cx: &mut Context<Self>) -> AnyElement {
-        let books = self.recent.iter().enumerate().map(|(index, path)| {
-            div()
-                .id(index)
-                .cursor_pointer()
-                .child(format!("{}  {}", index + 1, path.display()))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.open_recent(&OpenRecent { index }, window, cx);
-                }))
-        });
-        notice(self.notice.clone().unwrap_or(HINT.into()))
+    fn render_empty(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let pages: Vec<Option<String>> = self
+            .recent
+            .iter()
+            .map(|book| {
+                book.record
+                    .and_then(|position| Some(place(position.page, position.pages?)))
+            })
+            .collect();
+        let style = window.text_style();
+        let font_size = style.font_size.to_pixels(window.rem_size());
+        // Each row stays one element for its hover and click, so the column width is measured.
+        let pages_width = pages
+            .iter()
+            .flatten()
+            .map(|page| {
+                let run = style.to_run(page.len());
+                window
+                    .text_system()
+                    .layout_line(page, font_size, &[run], None)
+                    .width
+            })
+            .reduce(Pixels::max);
+        let books = self
+            .recent
+            .iter()
+            .zip(pages)
+            .enumerate()
+            .map(|(index, (book, page))| {
+                div()
+                    .id(index)
+                    .flex()
+                    .gap_2()
+                    .cursor_pointer()
+                    .hover(|style| style.text_color(rgb(HOVERED_TEXT)))
+                    .child(div().w_4().flex_none().child(recent_key(index)))
+                    .when_some(pages_width, |row, width| {
+                        row.child(
+                            div()
+                                .w(width)
+                                .flex_none()
+                                .whitespace_nowrap()
+                                .children(page),
+                        )
+                    })
+                    .child(
+                        div()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis_start()
+                            .child(book.key.clone()),
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_recent(&OpenRecent { index }, window, cx);
+                    }))
+            });
+        let content = div()
+            .max_w_full()
+            .p_8()
+            .flex()
             .flex_col()
             .gap_4()
+            .child(self.notice.clone().unwrap_or(HINT.into()))
             .when(!self.recent.is_empty(), |this| {
-                this.child(div().flex().flex_col().gap_1().children(books))
-            })
-            .into_any_element()
+                this.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(RECENT_HEADING)
+                        .children(books),
+                )
+            });
+        notice(content).into_any_element()
     }
 }
 
@@ -565,7 +631,7 @@ impl Render for Viewer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.update_title(window);
         let content = match (&self.book, self.mode) {
-            (None, _) => self.render_empty(cx),
+            (None, _) => self.render_empty(window, cx),
             (Some(_), Mode::Single) => self.render_single(window, cx),
             (Some(_), Mode::Strip) => {
                 list(self.strip.clone(), cx.processor(Self::render_strip_page))
@@ -652,14 +718,14 @@ fn toast(text: SharedString) -> Div {
         )
 }
 
-fn notice(text: SharedString) -> Div {
+fn notice(content: impl IntoElement) -> Div {
     div()
         .size_full()
         .flex()
         .items_center()
         .justify_center()
         .text_color(rgb(NOTICE_TEXT))
-        .child(text)
+        .child(content)
 }
 
 fn window_size(bounds: WindowBounds) -> WindowSize {
@@ -676,9 +742,14 @@ fn device_viewport(window: &Window) -> Size<f32> {
     window.viewport_size().map(|v| v.as_f32() * scale)
 }
 
+/// 1 to 9, then 0, in keyboard order.
+fn recent_key(index: usize) -> String {
+    ((index + 1) % 10).to_string()
+}
+
 /// Window title in the form `[3/5] 1907 x 404 - 196.0 KiB - name.png`.
 fn title(index: usize, count: usize, name: &str, decoded: Option<&Decoded>) -> String {
-    let position = format!("[{}/{count}]", index + 1);
+    let position = place(index, count);
     match decoded {
         Some(d) => {
             let size = format_size(d.file_size);
@@ -689,6 +760,11 @@ fn title(index: usize, count: usize, name: &str, decoded: Option<&Decoded>) -> S
         }
         None => format!("{position} {name}"),
     }
+}
+
+/// Page `index` of `count`, counted from 1: `[3/5]`.
+fn place(index: usize, count: usize) -> String {
+    format!("[{}/{count}]", index + 1)
 }
 
 #[expect(clippy::cast_precision_loss)]
