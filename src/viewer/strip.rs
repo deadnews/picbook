@@ -190,17 +190,13 @@ impl Viewer {
             Some(Slot::Ready(decoded)) => Some(decoded.dims),
             _ => self.dims.get(index).copied().flatten(),
         };
-        let page = match dims {
-            Some(dims) => {
-                let size = page_size(dims, window);
-                let page = div().w_full().h(px(size.height)).flex().justify_center();
-                match slot {
-                    Some(Slot::Ready(decoded)) => page.child(tiles(decoded, size.width)),
-                    Some(Slot::Failed(error)) => page.child(notice(error.clone())),
-                    Some(Slot::Loading(_)) | None => page,
-                }
-            }
-            None => div().h(window.viewport_size().height),
+        let size = dims.map(|dims| page_size(dims, window));
+        let height = size.map_or(window.viewport_size().height, |size| px(size.height));
+        let page = div().w_full().h(height).flex().justify_center();
+        let page = match (slot, size) {
+            (Some(Slot::Ready(decoded)), Some(size)) => page.child(tiles(decoded, size.width)),
+            (Some(Slot::Failed(error)), _) => page.child(notice(error.clone())),
+            _ => page,
         };
         div()
             .w_full()

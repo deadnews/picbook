@@ -1,9 +1,13 @@
+use std::borrow::Cow;
 use std::fs::{self, File};
 use std::io::{Cursor, Write};
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use gpui::{
-    Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point,
+    Bounds, DevicePixels, Entity, Font, FontId, FontMetrics, FontRun, GlyphId, LineLayout,
+    Modifiers, NoopTextSystem, PlatformTextSystem, RenderGlyphParams, ScrollDelta,
+    ScrollEvent, TestAppContext, TestDispatcher, TextRenderingMode, VisualTestContext, point,
     size,
 };
 use image::{ImageFormat, Rgba, RgbaImage};
@@ -600,6 +604,90 @@ fn gap_toggles_space_between_strip_pages(cx: &mut TestAppContext) {
     cx.run_until_parked();
 
     assert_eq!(with_gaps - length(cx), 9. * STRIP_GAP);
+}
+
+/// Records every laid-out line: the test platform draws no text.
+#[derive(Default)]
+struct LaidOut(Mutex<Vec<String>>);
+
+impl PlatformTextSystem for LaidOut {
+    fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> anyhow::Result<()> {
+        NoopTextSystem.add_fonts(fonts)
+    }
+
+    fn all_font_names(&self) -> Vec<String> {
+        NoopTextSystem.all_font_names()
+    }
+
+    fn font_id(&self, descriptor: &Font) -> anyhow::Result<FontId> {
+        NoopTextSystem.font_id(descriptor)
+    }
+
+    fn font_metrics(&self, font_id: FontId) -> FontMetrics {
+        NoopTextSystem.font_metrics(font_id)
+    }
+
+    fn typographic_bounds(
+        &self,
+        font_id: FontId,
+        glyph: GlyphId,
+    ) -> anyhow::Result<Bounds<f32>> {
+        NoopTextSystem.typographic_bounds(font_id, glyph)
+    }
+
+    fn advance(&self, font_id: FontId, glyph: GlyphId) -> anyhow::Result<Size<f32>> {
+        NoopTextSystem.advance(font_id, glyph)
+    }
+
+    fn glyph_for_char(&self, font_id: FontId, ch: char) -> Option<GlyphId> {
+        NoopTextSystem.glyph_for_char(font_id, ch)
+    }
+
+    fn glyph_raster_bounds(
+        &self,
+        params: &RenderGlyphParams,
+    ) -> anyhow::Result<Bounds<DevicePixels>> {
+        NoopTextSystem.glyph_raster_bounds(params)
+    }
+
+    fn rasterize_glyph(
+        &self,
+        params: &RenderGlyphParams,
+        bounds: Bounds<DevicePixels>,
+    ) -> anyhow::Result<(Size<DevicePixels>, Vec<u8>)> {
+        NoopTextSystem.rasterize_glyph(params, bounds)
+    }
+
+    fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
+        self.0.lock().unwrap().push(text.to_owned());
+        NoopTextSystem.layout_line(text, font_size, runs)
+    }
+
+    fn recommended_rendering_mode(&self, font_id: FontId, size: Pixels) -> TextRenderingMode {
+        NoopTextSystem.recommended_rendering_mode(font_id, size)
+    }
+}
+
+#[test]
+fn strip_shows_why_a_page_of_unknown_size_failed() {
+    let laid_out = Arc::new(LaidOut::default());
+    let mut cx =
+        TestAppContext::build_with_text_system(TestDispatcher::new(0), None, laid_out.clone());
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("book.cbz");
+    let mut zip = ZipWriter::new(File::create(&path).unwrap());
+    zip.start_file("1.png", SimpleFileOptions::default())
+        .unwrap();
+    zip.write_all(b"not an image").unwrap();
+    zip.finish().unwrap();
+
+    let (viewer, cx) = open(&path, &mut cx);
+
+    let error = viewer.read_with(cx, |viewer, _| match &viewer.slots[&0] {
+        Slot::Failed(error) => error.to_string(),
+        _ => panic!("the page decoded"),
+    });
+    assert!(laid_out.0.lock().unwrap().contains(&error), "{error}");
 }
 
 /// Topmost visible page and the share of it scrolled past.
