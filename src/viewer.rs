@@ -2,6 +2,7 @@
 //! or the recent books while no book is open.
 
 mod cache;
+mod empty;
 mod files;
 mod single;
 mod strip;
@@ -13,13 +14,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    Action, AnyElement, App, Context, Div, ExternalPaths, FocusHandle, KeyBinding,
-    ListAlignment, ListOffset, ListScrollEvent, ListState, MouseButton, MouseMoveEvent,
-    MouseUpEvent, NavigationDirection, PathPromptOptions, Pixels, Point, SharedString, Size,
-    Task, Window, WindowBounds, actions, div, img, list, prelude::*, px, rgb, rgba,
+    Action, App, Context, Div, ExternalPaths, FocusHandle, KeyBinding, ListAlignment,
+    ListOffset, ListScrollEvent, ListState, MouseButton, MouseMoveEvent, MouseUpEvent,
+    NavigationDirection, PathPromptOptions, Pixels, Point, SharedString, Size, Task, Window,
+    WindowBounds, actions, div, img, list, prelude::*, px, rgb, rgba,
 };
 use tracing::warn;
 
+use self::empty::{RECENT_BOOKS, recent_key};
 use self::single::Wheel;
 use crate::book::{Book, Opened, Page};
 use crate::decode::{Decoded, Dims};
@@ -67,7 +69,6 @@ struct OpenRecent {
 
 const BACKGROUND: u32 = 0x1a_1a1a;
 const NOTICE_TEXT: u32 = 0x88_8888;
-const HOVERED_TEXT: u32 = 0xcc_cccc;
 const TOAST_BACKGROUND: u32 = 0x00_00_00_bb;
 const NOTICE_DURATION: Duration = Duration::from_secs(3);
 // Pages kept decoded behind and ahead of the current one, as reading goes forward.
@@ -82,10 +83,6 @@ const FALLBACK_SCREEN: Dims = Dims {
     width: 3840,
     height: 2160,
 };
-const HINT: &str = "Drop an image, folder, or .cbz here, or press o to open a file";
-const RECENT_HEADING: &str = "Press a number or click to reopen:";
-/// Books listed in the empty window, one per digit key.
-const RECENT_BOOKS: usize = 10;
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -447,34 +444,6 @@ impl Viewer {
         .detach();
     }
 
-    fn open_recent(
-        &mut self,
-        action: &OpenRecent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.book.is_none()
-            && let Some(path) = self
-                .recent
-                .get(action.index)
-                .map(|book| PathBuf::from(&book.key))
-        {
-            self.open_path(&path, window, cx);
-        }
-    }
-
-    /// Saved books that still exist.
-    fn recent_books(&self) -> Vec<Entry<Position>> {
-        let Some(files) = &self.state else {
-            return Vec::new();
-        };
-        state::entries(&files.positions)
-            .into_iter()
-            .filter(|book| Path::new(&book.key).exists())
-            .take(RECENT_BOOKS)
-            .collect()
-    }
-
     fn on_drop(&mut self, paths: &ExternalPaths, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(path) = paths.paths().first() {
             self.open_path(path, window, cx);
@@ -578,84 +547,6 @@ impl Viewer {
             window.set_window_title(&title);
             self.title = title;
         }
-    }
-
-    /// The hint or notice, above the recent books.
-    fn render_empty(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let pages: Vec<Option<String>> = self
-            .recent
-            .iter()
-            .map(|book| {
-                book.record
-                    .and_then(|position| Some(place(position.page, position.pages?)))
-            })
-            .collect();
-        let style = window.text_style();
-        let font_size = style.font_size.to_pixels(window.rem_size());
-        // Each row stays one element for its hover and click, so the column width is measured.
-        let pages_width = pages
-            .iter()
-            .flatten()
-            .map(|page| {
-                let run = style.to_run(page.len());
-                window
-                    .text_system()
-                    .layout_line(page, font_size, &[run], None)
-                    .width
-            })
-            .reduce(Pixels::max);
-        let books = self
-            .recent
-            .iter()
-            .zip(pages)
-            .enumerate()
-            .map(|(index, (book, page))| {
-                div()
-                    .id(index)
-                    .flex()
-                    .gap_2()
-                    .cursor_pointer()
-                    .hover(|style| style.text_color(rgb(HOVERED_TEXT)))
-                    .child(div().w_4().flex_none().child(recent_key(index)))
-                    .when_some(pages_width, |row, width| {
-                        row.child(
-                            div()
-                                .w(width)
-                                .flex_none()
-                                .whitespace_nowrap()
-                                .children(page),
-                        )
-                    })
-                    .child(
-                        div()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis_start()
-                            .child(book.key.clone()),
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_recent(&OpenRecent { index }, window, cx);
-                    }))
-            });
-        let content = div()
-            .max_w_full()
-            .p_8()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(self.notice.clone().unwrap_or(HINT.into()))
-            .when(!self.recent.is_empty(), |this| {
-                this.child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(RECENT_HEADING)
-                        .children(books),
-                )
-            });
-        notice(content).into_any_element()
     }
 }
 
@@ -774,11 +665,6 @@ fn window_size(bounds: WindowBounds) -> WindowSize {
 fn device_viewport(window: &Window) -> Size<f32> {
     let scale = window.scale_factor();
     window.viewport_size().map(|v| v.as_f32() * scale)
-}
-
-/// 1 to 9, then 0, in keyboard order.
-fn recent_key(index: usize) -> String {
-    ((index + 1) % 10).to_string()
 }
 
 /// Window title in the form `[3/5] 1907 x 404 - 196.0 KiB - name.png`.

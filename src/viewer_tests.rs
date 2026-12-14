@@ -15,6 +15,7 @@ use tempfile::TempDir;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+use super::empty::RECENT_HEADING;
 use super::*;
 use crate::listing;
 
