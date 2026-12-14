@@ -2,7 +2,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod book;
-mod cli;
 mod decode;
 mod key_handler;
 mod layout;
@@ -10,19 +9,19 @@ mod listing;
 mod state;
 mod viewer;
 
-use clap::Parser;
+use std::env;
+use std::path::PathBuf;
+
 use gpui::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 use gpui_platform::application;
 use tracing::error;
 use tracing::level_filters::LevelFilter;
 
 use crate::book::{Book, Opened};
-use crate::cli::Args;
 use crate::state::{Files, WindowSize};
 use crate::viewer::Viewer;
 
 fn main() {
-    let args = Args::parse();
     tracing_subscriber::fmt()
         .with_max_level(LevelFilter::WARN)
         .with_target(false)
@@ -31,7 +30,8 @@ fn main() {
     return_freed_memory();
     jxl_image_rs_integration::register_image_decoding_hook();
 
-    let (opened, error) = match args.path.as_deref().map(Book::open).transpose() {
+    let path = env::args_os().nth(1).map(PathBuf::from);
+    let (opened, error) = match path.as_deref().map(Book::open).transpose() {
         Ok(opened) => (opened, None),
         Err(e) => {
             error!("{e:#}");

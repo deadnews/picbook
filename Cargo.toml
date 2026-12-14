@@ -8,9 +8,6 @@ repository  = "https://github.com/deadnews/picbook"
 keywords    = ["image", "viewer", "cbz"]
 
 [dependencies]
-# CLI
-clap = { version = "4.6", features = ["derive"] }
-
 # UI
 gpui          = { version = "0.3" }
 gpui_platform = { version = "0.3", features = ["wayland", "font-kit"] }
