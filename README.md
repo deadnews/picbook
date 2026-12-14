@@ -44,48 +44,51 @@ picbook             # the empty window, with the recent list
 
 ## Controls
 
-| key                           | action                            |
-| :---------------------------- | :-------------------------------- |
-| mouse forward / back          | next / previous page              |
-| `Right`, `Space`, `PageDown`  | next page                         |
-| `Left`, `Backspace`, `PageUp` | previous page                     |
-| `Home` / `End`                | first / last page                 |
-| `m`                           | toggle single / strip mode        |
-| `f`                           | toggle fullscreen                 |
-| `o`                           | open a file                       |
-| `Ctrl` + `Delete`             | move the page to the trash        |
-| `Ctrl` + `Right` / `Left`     | next / previous folder or archive |
-| `x` then a letter             | run the key handler               |
-| `Esc`                         | back to the empty window          |
-| `q`                           | quit                              |
+| key                       | action                            |
+| :------------------------ | :-------------------------------- |
+| mouse forward / back      | next / previous page              |
+| `Right` / `Left`          | next / previous page              |
+| `Home` / `End`            | first / last page                 |
+| `m`                       | toggle single / strip mode        |
+| `f`                       | toggle fullscreen                 |
+| `o`                       | open a file                       |
+| `Ctrl` + `Delete`         | move the page to the trash        |
+| `Ctrl` + `Right` / `Left` | next / previous folder or archive |
+| `x` then a letter         | run the key handler               |
+| `Esc`                     | back to the empty window          |
+| `q`                       | quit                              |
 
 - Trashing an archive page trashes the whole archive and opens the next one in its folder.
 
 ### Single mode
 
-| key            | action                  |
-| :------------- | :---------------------- |
-| wheel          | next / previous page    |
-| `Ctrl` + wheel | zoom at the cursor      |
-| drag           | move a zoomed-in page   |
-| `=`            | toggle fit / 1:1 pixels |
-| `Ctrl` + `r`   | rotate clockwise        |
+| key                   | action                  |
+| :-------------------- | :---------------------- |
+| wheel                 | next / previous page    |
+| `Space`, `PageDown`   | next page               |
+| `Backspace`, `PageUp` | previous page           |
+| `Ctrl` + wheel        | zoom at the cursor      |
+| drag                  | move a zoomed-in page   |
+| `=`                   | toggle fit / 1:1 pixels |
+| `Ctrl` + `r`          | rotate clockwise        |
 
 - 1:1 is one image pixel per physical screen pixel, whatever the display scale.
 
 ### Strip mode
 
-| key   | action                    |
-| :---- | :------------------------ |
-| wheel | scroll                    |
-| `g`   | toggle gaps between pages |
+| key                   | action                    |
+| :-------------------- | :------------------------ |
+| wheel                 | scroll                    |
+| `Space`, `PageDown`   | scroll down a screen      |
+| `Backspace`, `PageUp` | scroll up a screen        |
+| `g`                   | toggle gaps between pages |
 
 ### Empty window
 
-| key                 | action                          |
-| :------------------ | :------------------------------ |
-| `1`–`9`, `0`, click | open a recent folder or archive |
-| `Esc`               | quit                            |
+| key          | action                          |
+| :----------- | :------------------------------ |
+| `1`–`9`, `0` | open a recent folder or archive |
+| `Esc`        | quit                            |
 
 ## Key handler
 
