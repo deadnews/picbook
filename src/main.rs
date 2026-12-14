@@ -88,37 +88,19 @@ fn return_freed_memory() {
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 fn return_freed_memory() {}
 
-/// Share of the screen width taken by an archive window.
-const ARCHIVE_WIDTH: f32 = 0.6;
-
-/// The last size for the book's kind, else maximized for images, screen-tall for archives;
-/// the empty window counts as an archive.
+/// The last size for the book's kind, else maximized; the empty window counts as an archive.
 fn window_bounds(opened: Option<&Opened>, state: Option<&Files>, cx: &App) -> WindowBounds {
     let is_archive = opened.is_none_or(|opened| opened.book.is_archive);
-    if let Some(files) = state
-        && let Some(saved) =
-            state::load::<WindowSize>(&files.settings, state::window_key(is_archive))
-    {
-        let bounds = Bounds::centered(None, size(px(saved.width), px(saved.height)), cx);
-        return if saved.maximized {
-            WindowBounds::Maximized(bounds)
-        } else {
-            WindowBounds::Windowed(bounds)
-        };
-    }
-    let windowed = Bounds::centered(None, size(px(1280.), px(800.)), cx);
-    if !is_archive {
-        return WindowBounds::Maximized(windowed);
-    }
-    // Wayland has no primary display.
-    let display = cx
-        .primary_display()
-        .or_else(|| cx.displays().into_iter().next());
-    let Some(display) = display else {
-        return WindowBounds::Windowed(windowed);
+    let saved = state.and_then(|files| {
+        state::load::<WindowSize>(&files.settings, state::window_key(is_archive))
+    });
+    let Some(saved) = saved else {
+        return WindowBounds::Maximized(Bounds::centered(None, size(px(1280.), px(800.)), cx));
     };
-    // Wayland doesn't report panels: the compositor shrinks the window to fit.
-    let screen = display.visible_bounds().size;
-    let page = size(screen.width * ARCHIVE_WIDTH, screen.height);
-    WindowBounds::Windowed(Bounds::centered(Some(display.id()), page, cx))
+    let bounds = Bounds::centered(None, size(px(saved.width), px(saved.height)), cx);
+    if saved.maximized {
+        WindowBounds::Maximized(bounds)
+    } else {
+        WindowBounds::Windowed(bounds)
+    }
 }
