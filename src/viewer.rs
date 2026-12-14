@@ -511,6 +511,22 @@ impl Viewer {
         cx.notify();
     }
 
+    /// Whether a book is open in `mode`; in the other mode, says the key needs `mode`.
+    fn in_mode(&mut self, mode: Mode, cx: &mut Context<Self>) -> bool {
+        if self.book.is_none() {
+            return false;
+        }
+        if self.mode != mode {
+            let name = match mode {
+                Mode::Single => "single",
+                Mode::Strip => "strip",
+            };
+            self.show_notice(format!("{name} mode only"), cx);
+            return false;
+        }
+        true
+    }
+
     pub fn show_notice(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.notice = Some(text.into());
         self.notice_expiry = self.book.is_some().then(|| {

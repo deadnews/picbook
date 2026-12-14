@@ -83,6 +83,9 @@ impl Viewer {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.in_mode(Mode::Strip, cx) {
+            return;
+        }
         self.gap = !self.gap;
         if let Some(files) = &self.state
             && let Err(e) = state::save(&files.settings, state::GAP_KEY, &self.gap)
