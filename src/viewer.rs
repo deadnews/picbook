@@ -503,7 +503,7 @@ impl Viewer {
         cx.notify();
     }
 
-    fn show_notice(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub fn show_notice(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.notice = Some(text.into());
         self.notice_expiry = self.book.is_some().then(|| {
             cx.spawn(async |this, cx| {

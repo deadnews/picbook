@@ -10,8 +10,6 @@ mod listing;
 mod state;
 mod viewer;
 
-use std::process::ExitCode;
-
 use clap::Parser;
 use gpui::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 use gpui_platform::application;
@@ -23,7 +21,7 @@ use crate::cli::Args;
 use crate::state::{Files, WindowSize};
 use crate::viewer::Viewer;
 
-fn main() -> ExitCode {
+fn main() {
     let args = Args::parse();
     tracing_subscriber::fmt()
         .with_max_level(LevelFilter::WARN)
@@ -33,11 +31,11 @@ fn main() -> ExitCode {
     return_freed_memory();
     jxl_image_rs_integration::register_image_decoding_hook();
 
-    let opened = match args.path.as_deref().map(Book::open).transpose() {
-        Ok(opened) => opened,
+    let (opened, error) = match args.path.as_deref().map(Book::open).transpose() {
+        Ok(opened) => (opened, None),
         Err(e) => {
             error!("{e:#}");
-            return ExitCode::FAILURE;
+            (None, Some(format!("{e:#}")))
         }
     };
 
@@ -57,7 +55,13 @@ fn main() -> ExitCode {
             ..Default::default()
         };
         let opening = cx.open_window(options, |window, cx| {
-            cx.new(|cx| Viewer::new(opened, state, window, cx))
+            cx.new(|cx| {
+                let mut viewer = Viewer::new(opened, state, window, cx);
+                if let Some(error) = error {
+                    viewer.show_notice(error, cx);
+                }
+                viewer
+            })
         });
         cx.spawn(async move |cx| {
             if let Err(e) = opening.await {
@@ -67,7 +71,6 @@ fn main() -> ExitCode {
         })
         .detach();
     });
-    ExitCode::SUCCESS
 }
 
 /// Freed pixel buffers of pages from 0.25 MP up go back to the OS.
