@@ -97,11 +97,10 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
-  github-deploy:
-    name: Release to GitHub
+  github-draft:
+    name: Draft GitHub Release
     if: github.ref_type == 'tag'
     needs: [lint, test]
-    environment: github-releases
     permissions:
       contents: write
     env:
@@ -116,7 +115,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
             --notes="See [the CHANGELOG](${CHANGELOG}) for more details." \
-            --draft="${PRERELEASE}" \
+            --draft \
             --prerelease="${PRERELEASE}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -124,7 +123,7 @@ jobs:
   github-build:
     name: Build binary (${{ matrix.target }})
     if: github.ref_type == 'tag'
-    needs: [github-deploy]
+    needs: [github-draft]
     permissions:
       contents: write
     strategy:
@@ -194,10 +193,24 @@ jobs:
           mv dist/*"${SUFFIX}" "dist/picbook-${TARGET}${SUFFIX}"
           gh release upload --clobber "${GITHUB_REF_NAME}" "dist/picbook-${TARGET}${SUFFIX}"
 
-  aur-deploy:
-    name: Release to AUR
+  github-deploy:
+    name: Release to GitHub
     if: true && !contains(github.ref, 'alpha') && !contains(github.ref, 'beta')
     needs: [github-build]
+    environment: github-releases
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish GitHub Release
+        run: gh release edit "${GITHUB_REF_NAME}" --draft=false
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  aur-deploy:
+    name: Release to AUR
+    needs: [github-deploy]
     environment:
       name: aur
       url: https://aur.archlinux.org/packages/${{ github.event.repository.name }}-bin
