@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.2.0](https://github.com/deadnews/picbook/compare/v0.1.0...v0.2.0) - 2026-12-15
+
+### Features
+
+- _(viewer)_ scroll by a screen with space and page keys in strip mode - ([9b7a21e](https://github.com/deadnews/picbook/commit/9b7a21e92f0f0b40d3857a52312545997234ec48))
+- _(viewer)_ say when a key works only in the other mode - ([c2c5f9a](https://github.com/deadnews/picbook/commit/c2c5f9a11910d6c799e789868594e3cc2147479f))
+- _(viewer)_ revamp the empty window - ([b020563](https://github.com/deadnews/picbook/commit/b0205639604fcf428bdf59466ec85931773084c9))
+- _(viewer)_ turn pages with mouse side buttons - ([e2d8210](https://github.com/deadnews/picbook/commit/e2d8210e9cb8f3a9ac502967e0c8991b86875e4f))
+- open files from finder on macos - ([4cf8ef0](https://github.com/deadnews/picbook/commit/4cf8ef070f633564be03068a481abe21d9358960))
+- release installers for windows, macos and debian - ([172c8da](https://github.com/deadnews/picbook/commit/172c8daedbe30e817644f4b5d6b9516fd72bbbf3))
+- show startup open errors in the window - ([a2dcd7f](https://github.com/deadnews/picbook/commit/a2dcd7f4373afeda0a347fb76b89813280475632))
+- release macos and windows binaries - ([ebedd62](https://github.com/deadnews/picbook/commit/ebedd624e0a16c15f1660253fe73562df4912d03))
+
+### Bug fixes
+
+- _(book)_ resolve windows paths without the `\\?\` prefix - ([003486b](https://github.com/deadnews/picbook/commit/003486b730122d46937be4cdb1ee42e31f4bc6ee))
+- _(viewer)_ show decode errors of unmeasured pages in strip mode - ([c936adf](https://github.com/deadnews/picbook/commit/c936adf9f743701ddeb7ca809476363a02fa4ce4))
+- open every book maximized until a size is saved - ([31e30de](https://github.com/deadnews/picbook/commit/31e30de45a7cdd040d3cdcccaf242aff17cecb5f))
+
+### Refactor
+
+- _(viewer)_ move the empty window to its own module - ([1539168](https://github.com/deadnews/picbook/commit/153916876990378854c8aebc2d39aab6224ce67e))
+- read the path argument without `clap` - ([65fff52](https://github.com/deadnews/picbook/commit/65fff52eed36a1cf7b5f62439197047a4c0be1f7))
+
+### Chores
+
+- _(github)_ support immutable releases - ([936b2a1](https://github.com/deadnews/picbook/commit/936b2a15c375f39a22919f4184a5568caf92ab7d))
+- run tests on macos and windows - ([c824add](https://github.com/deadnews/picbook/commit/c824addab8c2a3d319221858275d7e5267ebe4f2))
+
 ## [0.1.0](https://github.com/deadnews/picbook/commits/v0.1.0) - 2026-12-09
 
 ### Features
