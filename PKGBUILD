@@ -5,7 +5,7 @@ pkgname="${name}-bin"
 pkgver="0.0.0"
 pkgrel=1
 pkgdesc="Minimal image and comic book viewer"
-arch=("x86_64")
+arch=("x86_64" "aarch64")
 url="https://github.com/deadnews/picbook"
 license=("MIT")
 provides=("${name}")
@@ -14,8 +14,10 @@ depends=("libxkbcommon" "vulkan-icd-loader" "wayland")
 options=("!strip")
 
 source_x86_64=("${name}-x86_64-unknown-linux-gnu.tar.gz::${url}/releases/download/v${pkgver//_/-}/${name}-x86_64-unknown-linux-gnu.tar.gz")
+source_aarch64=("${name}-aarch64-unknown-linux-gnu.tar.gz::${url}/releases/download/v${pkgver//_/-}/${name}-aarch64-unknown-linux-gnu.tar.gz")
 
 sha256sums_x86_64=("SKIP")
+sha256sums_aarch64=("SKIP")
 
 package() {
     install -Dm755 "${srcdir}/${name}" "${pkgdir}/usr/bin/${name}"
