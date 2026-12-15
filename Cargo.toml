@@ -60,3 +60,34 @@ dead_code_pub_in_binary = "warn"
 [lints.clippy]
 pedantic    = { level = "warn", priority = -1 }
 unwrap_used = "warn"
+
+[package.metadata.packager]
+product-name = "Picbook"
+identifier   = "io.github.deadnews.picbook"
+publisher    = "deadnews"
+authors      = ["deadnews <deadnewsgit@gmail.com>"]
+icons        = ["assets/picbook.ico"]
+
+# One group per name in the Type column of Windows Explorer.
+[[package.metadata.packager.file-associations]]
+extensions  = ["png", "jpg", "jpeg", "webp", "jxl", "bmp", "tif", "tiff"]
+name        = "Picbook.Image"
+description = "Image"
+role        = "viewer"
+
+[[package.metadata.packager.file-associations]]
+extensions  = ["cbz"]
+name        = "Picbook.ComicBook"
+description = "Comic book archive"
+role        = "viewer"
+
+[package.metadata.packager.macos]
+signing-identity = "-"
+
+[package.metadata.packager.nsis]
+installer-icon = "assets/picbook.ico"
+
+[package.metadata.packager.deb]
+desktop-template = "assets/picbook.desktop"
+depends          = ["libxkbcommon0", "libvulkan1", "libwayland-client0"]
+files            = { "assets/picbook.svg" = "usr/share/icons/hicolor/scalable/apps/picbook.svg" }

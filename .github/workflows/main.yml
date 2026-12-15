@@ -131,15 +131,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04 # The glibc of the build host is the oldest the binary runs on
             target: x86_64-unknown-linux-gnu
             files: assets/picbook.desktop,assets/picbook.svg
+            installer: deb
+            suffix: .deb
           - os: macos-latest
             target: aarch64-apple-darwin
+            installer: dmg
+            suffix: .dmg
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            installer: nsis
+            suffix: -setup.exe
           - os: windows-latest
             target: aarch64-pc-windows-msvc
+            installer: nsis
+            suffix: -setup.exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -158,6 +166,27 @@ jobs:
           bin: picbook
           include: ${{ matrix.files }}
           target: ${{ matrix.target }}
+
+      # Unreleased: 0.11.8 leaves file associations behind on uninstall.
+      - name: Install cargo-packager
+        if: matrix.installer
+        run: >-
+          cargo install cargo-packager --locked
+          --git https://github.com/crabnebula-dev/cargo-packager
+          --rev 85b08257aa6fc1221c1b861a5fe9e5a98720d9ca
+
+      - name: Build and upload installer
+        if: matrix.installer
+        shell: bash
+        env:
+          FORMAT: ${{ matrix.installer }}
+          SUFFIX: ${{ matrix.suffix }}
+          TARGET: ${{ matrix.target }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cargo packager --release --target "${TARGET}" --formats "${FORMAT}" --out-dir dist
+          mv dist/*"${SUFFIX}" "dist/picbook-${TARGET}${SUFFIX}"
+          gh release upload --clobber "${GITHUB_REF_NAME}" "dist/picbook-${TARGET}${SUFFIX}"
 
   aur-deploy:
     name: Release to AUR
