@@ -4,22 +4,21 @@
 mod book;
 mod decode;
 mod key_handler;
+mod launch;
 mod layout;
 mod listing;
 mod state;
 mod viewer;
 
 use std::env;
+use std::iter;
 use std::path::PathBuf;
 
-use gpui::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
+use gpui::App;
 use gpui_platform::application;
-use tracing::error;
 use tracing::level_filters::LevelFilter;
 
-use crate::book::{Book, Opened};
-use crate::state::{Files, WindowSize};
-use crate::viewer::Viewer;
+use crate::state::Files;
 
 fn main() {
     tracing_subscriber::fmt()
@@ -31,16 +30,14 @@ fn main() {
     jxl_image_rs_integration::register_image_decoding_hook();
 
     let path = env::args_os().nth(1).map(PathBuf::from);
-    let (opened, error) = match path.as_deref().map(Book::open).transpose() {
-        Ok(opened) => (opened, None),
-        Err(e) => {
-            error!("{e:#}");
-            (None, Some(format!("{e:#}")))
-        }
-    };
-
     let state = Files::new();
-    application().run(move |cx: &mut App| {
+    // macOS passes files opened from Finder as URL events, not arguments.
+    let (sender, receiver) = async_channel::unbounded();
+    let app = application();
+    app.on_open_urls(move |urls| {
+        sender.try_send(urls).ok();
+    });
+    app.run(move |cx: &mut App| {
         viewer::bind_keys(cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
@@ -49,24 +46,18 @@ fn main() {
         })
         .detach();
 
-        let options = WindowOptions {
-            window_bounds: Some(window_bounds(opened.as_ref(), state.as_ref(), cx)),
-            app_id: Some(env!("CARGO_PKG_NAME").into()),
-            ..Default::default()
-        };
-        let opening = cx.open_window(options, |window, cx| {
-            cx.new(|cx| {
-                let mut viewer = Viewer::new(opened, state, window, cx);
-                if let Some(error) = error {
-                    viewer.show_notice(error, cx);
-                }
-                viewer
-            })
-        });
+        // Files opened from Finder at launch arrive before this callback runs.
+        let launched: Vec<String> = iter::from_fn(|| receiver.try_recv().ok())
+            .flatten()
+            .collect();
+        let startup = launch::open_startup_windows(path, &launched, state.as_ref(), cx);
         cx.spawn(async move |cx| {
-            if let Err(e) = opening.await {
-                error!("open window: {e:#}");
+            if !startup.await {
                 cx.update(|cx| cx.quit());
+                return;
+            }
+            while let Ok(urls) = receiver.recv().await {
+                cx.update(|cx| launch::open_urls(&urls, state.as_ref(), cx));
             }
         })
         .detach();
@@ -87,20 +78,3 @@ fn return_freed_memory() {
 
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 fn return_freed_memory() {}
-
-/// The last size for the book's kind, else maximized; the empty window counts as an archive.
-fn window_bounds(opened: Option<&Opened>, state: Option<&Files>, cx: &App) -> WindowBounds {
-    let is_archive = opened.is_none_or(|opened| opened.book.is_archive);
-    let saved = state.and_then(|files| {
-        state::load::<WindowSize>(&files.settings, state::window_key(is_archive))
-    });
-    let Some(saved) = saved else {
-        return WindowBounds::Maximized(Bounds::centered(None, size(px(1280.), px(800.)), cx));
-    };
-    let bounds = Bounds::centered(None, size(px(saved.width), px(saved.height)), cx);
-    if saved.maximized {
-        WindowBounds::Maximized(bounds)
-    } else {
-        WindowBounds::Windowed(bounds)
-    }
-}

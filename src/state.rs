@@ -89,6 +89,7 @@ impl Record for WindowSize {
     }
 }
 
+#[derive(Clone)]
 pub struct Files {
     pub positions: PathBuf,
     pub settings: PathBuf,

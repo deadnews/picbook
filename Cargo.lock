@@ -4021,6 +4021,7 @@ name = "picbook"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "async-channel",
  "dirs 7.0.0",
  "dunce",
  "embed-resource",
@@ -4037,6 +4038,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "trash",
+ "url",
  "zip",
  "zune-core",
  "zune-jpegxl",
